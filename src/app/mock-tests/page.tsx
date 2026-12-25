@@ -1,15 +1,46 @@
 import React from "react";
 import Link from "next/link";
-import { BookOpen, Headphones, PenTool, Mic, Sparkles, CheckCircle2, ArrowRight, ShieldCheck } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { BookOpen, Headphones, PenTool, Mic, Sparkles, CheckCircle2, ArrowRight, ShieldCheck, Clock } from "lucide-react";
 
-const SAMPLE_PLANS = [
-  { slug: "starter-3", name: "Starter", credits: "03", desc: "Mock credits • For beginners", price: "৳990" },
-  { slug: "standard-5", name: "Standard", credits: "05", desc: "Mock credits • Regular practice", price: "৳1,490" },
-  { slug: "advanced-7", name: "Advanced", credits: "07", desc: "Mock credits • Intensive preparation", price: "৳1,990" },
-  { slug: "professional-10", name: "Professional", credits: "10", desc: "Mock credits • Comprehensive practice", price: "৳2,690" },
+export const dynamic = "force-dynamic";
+
+const FALLBACK_PLANS = [
+  { slug: "starter-3", name: "Starter", mock_credits: 3, tagline: "Mock credits • For beginners", price_bdt: 990 },
+  { slug: "standard-5", name: "Standard", mock_credits: 5, tagline: "Mock credits • Regular practice", price_bdt: 1490 },
+  { slug: "advanced-7", name: "Advanced", mock_credits: 7, tagline: "Mock credits • Intensive preparation", price_bdt: 1990 },
+  { slug: "professional-10", name: "Professional", mock_credits: 10, tagline: "Mock credits • Comprehensive practice", price_bdt: 2690 },
 ];
 
-export default function MockTestsPage() {
+export default async function MockTestsPage() {
+  let liveTests: Array<{
+    id: string;
+    slug: string;
+    title: string;
+    description: string;
+    track: string;
+    mode: string;
+    is_free: boolean;
+    duration_minutes: number;
+  }> = [];
+  let livePlans = FALLBACK_PLANS;
+
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
+    if (url && key) {
+      const supabase = await createClient();
+      const [testsRes, plansRes] = await Promise.all([
+        supabase.from("mock_tests").select("id, slug, title, description, track, mode, is_free, duration_minutes").eq("is_published", true).order("created_at", { ascending: false }),
+        supabase.from("plans").select("slug, name, mock_credits, tagline, price_bdt").eq("is_active", true).order("sort_order").limit(4),
+      ]);
+      if (testsRes.data) liveTests = testsRes.data;
+      if (plansRes.data && plansRes.data.length > 0) livePlans = plansRes.data;
+    }
+  } catch {
+    // Use fallback plans
+  }
+
   return (
     <main className="bg-slate-50 min-h-screen">
       {/* Hero Banner */}
@@ -69,6 +100,47 @@ export default function MockTestsPage() {
         </div>
       </section>
 
+      {/* Published Mock Tests from Supabase */}
+      {liveTests.length > 0 && (
+        <section className="max-w-6xl mx-auto px-4 pt-14 space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-black text-slate-900">Available Mock Tests</h2>
+              <p className="text-xs text-slate-500 mt-0.5">Live tests loaded directly from Supabase</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {liveTests.map((t) => (
+              <div key={t.id} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs flex flex-col justify-between space-y-4">
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[11px] font-bold uppercase border border-purple-200">
+                      {t.track} • {t.mode}
+                    </span>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${t.is_free ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
+                      {t.is_free ? "Free Sample" : "Premium"}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-black text-slate-900">{t.title}</h3>
+                  <p className="text-xs text-slate-500 mt-1 line-clamp-2">{t.description}</p>
+                </div>
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-xs text-slate-500 font-semibold inline-flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5" /> {t.duration_minutes} mins
+                  </span>
+                  <Link
+                    href="/dashboard"
+                    className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-rose-600 text-white text-xs font-bold transition-colors"
+                  >
+                    Start Test →
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Commercial Plans */}
       <section className="max-w-6xl mx-auto px-4 py-16 space-y-8">
         <div className="text-center space-y-2">
@@ -81,15 +153,17 @@ export default function MockTestsPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {SAMPLE_PLANS.map((plan) => (
+          {livePlans.map((plan) => (
             <div key={plan.slug} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between space-y-5">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-rose-600">{plan.name}</span>
-                <div className="text-4xl font-black text-slate-900 mt-2">{plan.credits}</div>
-                <p className="text-xs text-slate-500 mt-1">{plan.desc}</p>
+                <div className="text-4xl font-black text-slate-900 mt-2">
+                  {String(plan.mock_credits).padStart(2, "0")}
+                </div>
+                <p className="text-xs text-slate-500 mt-1">{plan.tagline}</p>
               </div>
               <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-lg font-black text-slate-900">{plan.price}</span>
+                <span className="text-lg font-black text-slate-900">৳{plan.price_bdt}</span>
                 <Link
                   href="/login"
                   className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-rose-600 text-white text-xs font-bold transition-colors"

@@ -1,6 +1,8 @@
 import React from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import AdminMockTestsManager from "@/components/admin/AdminMockTestsManager";
 import { Database, Users, FileText, CreditCard, CheckCircle2, AlertTriangle, Settings } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -13,15 +15,31 @@ export default async function AdminMaintenanceDashboardPage() {
 
   let dbConnected = false;
   let counts = { tests: 0, students: 0, instructors: 0, pendingPayments: 0 };
+  let testsList: Array<{
+    id: string;
+    slug: string;
+    title: string;
+    track: string;
+    mode: string;
+    is_free: boolean;
+    is_published: boolean;
+    duration_minutes: number;
+  }> = [];
+  let usersList: Array<{ id: string; email: string; full_name: string; role: string; mock_credits: number }> = [];
 
   if (hasEnv) {
     try {
       const supabase = await createClient();
-      const [testsRes, studentsRes, instructorsRes, txRes] = await Promise.all([
-        supabase.from("mock_tests").select("id", { count: "exact", head: true }),
-        supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student"),
-        supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "instructor"),
-        supabase.from("transactions").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      const { data: { user } } = await supabase.auth.getUser();
+      const reader = user ? createAdminClient() : supabase;
+
+      const [testsRes, studentsRes, instructorsRes, txRes, allTestsRes, allUsersRes] = await Promise.all([
+        reader.from("mock_tests").select("id", { count: "exact", head: true }),
+        reader.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student"),
+        reader.from("profiles").select("id", { count: "exact", head: true }).eq("role", "instructor"),
+        reader.from("transactions").select("id", { count: "exact", head: true }).eq("status", "pending"),
+        reader.from("mock_tests").select("id, slug, title, track, mode, is_free, is_published, duration_minutes").order("created_at", { ascending: false }).limit(20),
+        reader.from("profiles").select("id, email, full_name, role, mock_credits").order("created_at", { ascending: false }).limit(20),
       ]);
       if (!testsRes.error) {
         dbConnected = true;
@@ -31,6 +49,8 @@ export default async function AdminMaintenanceDashboardPage() {
           instructors: instructorsRes.count ?? 0,
           pendingPayments: txRes.count ?? 0,
         };
+        testsList = allTestsRes.data || [];
+        usersList = allUsersRes.data || [];
       }
     } catch {
       dbConnected = false;
@@ -51,9 +71,9 @@ export default async function AdminMaintenanceDashboardPage() {
           {[
             { label: "Overview & DB Status", icon: Database, href: "/admin" },
             { label: "Tests & Question Bank", icon: FileText, href: "/mock-tests" },
-            { label: "Students & Instructors", icon: Users, href: "/instructor" },
-            { label: "Payments & Bank Verify", icon: CreditCard, href: "/admin" },
-            { label: "Platform Settings", icon: Settings, href: "/admin" },
+            { label: "Instructor Queue", icon: Users, href: "/instructor" },
+            { label: "Student Portal", icon: CreditCard, href: "/dashboard" },
+            { label: "Platform Health API", icon: Settings, href: "/api/health/supabase" },
           ].map((item, i) => {
             const Icon = item.icon;
             return (
@@ -103,16 +123,34 @@ export default async function AdminMaintenanceDashboardPage() {
           ))}
         </div>
 
-        {!dbConnected && (
-          <div className="bg-white rounded-2xl p-6 border border-amber-200 space-y-2">
-            <h3 className="text-sm font-black text-slate-900">Quick Supabase Setup Steps:</h3>
-            <ol className="list-decimal list-inside text-xs text-slate-600 space-y-1">
-              <li>Create a project in Supabase and run <code className="bg-slate-100 px-1.5 py-0.5 rounded">supabase/schema.sql</code> in SQL Editor.</li>
-              <li>Copy <code className="bg-slate-100 px-1.5 py-0.5 rounded">NEXT_PUBLIC_SUPABASE_URL</code>, <code className="bg-slate-100 px-1.5 py-0.5 rounded">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>, and <code className="bg-slate-100 px-1.5 py-0.5 rounded">SUPABASE_SERVICE_ROLE_KEY</code> into <code className="bg-slate-100 px-1.5 py-0.5 rounded">.env.local</code> and Vercel Environment Variables.</li>
-              <li>Test live status anytime at <code className="bg-slate-100 px-1.5 py-0.5 rounded">/api/health/supabase</code>.</li>
-            </ol>
-          </div>
-        )}
+        <AdminMockTestsManager initialTests={testsList} />
+
+        {/* Users & Roles Table */}
+        <div className="bg-white rounded-2xl p-6 border border-slate-200">
+          <h3 className="text-base font-black text-slate-900 mb-4">Users &amp; Roles ({usersList.length})</h3>
+          {usersList.length === 0 ? (
+            <p className="text-sm text-slate-500">No users found.</p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {usersList.map((u) => (
+                <div key={u.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
+                  <div>
+                    <p className="font-bold text-slate-900">{u.full_name || u.email}</p>
+                    <p className="text-xs text-slate-500">{u.email}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs px-2.5 py-1 rounded-full bg-purple-50 text-purple-800 font-bold uppercase">
+                      {u.role}
+                    </span>
+                    <span className="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-bold">
+                      {u.mock_credits} Credits
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
     </main>
   );
