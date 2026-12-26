@@ -214,7 +214,13 @@ export default function InstructorDashboardClient({
                 {Object.entries(activeEval.submission_data).map(([k, v]) => (
                   <div key={k} className="text-slate-700 whitespace-pre-line">
                     <span className="font-bold">Section {k.slice(0, 6)}: </span>
-                    {typeof v === "string" ? v : JSON.stringify(v)}
+                    {typeof v === "string" && v.startsWith("http") ? (
+                      <audio controls src={v} className="mt-1 w-full h-9" />
+                    ) : typeof v === "string" ? (
+                      v
+                    ) : (
+                      JSON.stringify(v)
+                    )}
                   </div>
                 ))}
               </div>

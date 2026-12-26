@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import MockTestBuilderPanel, { MockTestItem } from "./MockTestBuilderPanel";
 import {
   AlertTriangle,
+  BarChart3,
   BookOpen,
   CheckCircle2,
   ChevronLeft,
@@ -50,6 +51,30 @@ export interface AdminTransactionRow {
   plans?: { name?: string; mock_credits?: number; evaluation_credits?: number } | { name?: string; mock_credits?: number; evaluation_credits?: number }[];
 }
 
+export interface AdminPlanRow {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string;
+  mock_credits: number;
+  evaluation_credits: number;
+  price_bdt: number;
+  is_active: boolean;
+}
+
+export interface AdminAttemptRow {
+  id: string;
+  status: string;
+  overall_band: number | null;
+  listening_band: number | null;
+  reading_band: number | null;
+  writing_band: number | null;
+  speaking_band: number | null;
+  created_at: string;
+  profiles?: { full_name?: string; email?: string } | { full_name?: string; email?: string }[];
+  mock_tests?: { title?: string } | { title?: string }[];
+}
+
 interface AdminDashboardClientProps {
   dbConnected: boolean;
   counts: {
@@ -61,10 +86,12 @@ interface AdminDashboardClientProps {
   initialTests: AdminMockTestRow[];
   initialUsers: AdminProfileRow[];
   initialTransactions?: AdminTransactionRow[];
+  initialPlans?: AdminPlanRow[];
+  initialAttempts?: AdminAttemptRow[];
   adminName: string;
 }
 
-type AdminTab = "tests" | "students" | "staff" | "payments";
+type AdminTab = "tests" | "students" | "staff" | "payments" | "plans" | "reports";
 const USERS_PER_PAGE = 8;
 
 export default function AdminDashboardClient({
@@ -73,6 +100,8 @@ export default function AdminDashboardClient({
   initialTests,
   initialUsers,
   initialTransactions = [],
+  initialPlans = [],
+  initialAttempts = [],
   adminName,
 }: AdminDashboardClientProps) {
   const router = useRouter();
@@ -80,6 +109,9 @@ export default function AdminDashboardClient({
   const [tests, setTests] = useState<AdminMockTestRow[]>(initialTests);
   const [users, setUsers] = useState<AdminProfileRow[]>(initialUsers);
   const [transactions, setTransactions] = useState<AdminTransactionRow[]>(initialTransactions);
+  const [plans, setPlans] = useState<AdminPlanRow[]>(initialPlans);
+  const [attempts] = useState<AdminAttemptRow[]>(initialAttempts);
+  const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
   const [busyTxId, setBusyTxId] = useState<string | null>(null);
 
   const [studentSearch, setStudentSearch] = useState("");
@@ -218,6 +250,26 @@ export default function AdminDashboardClient({
     setEditUserEvalCredits(u.evaluation_credits ?? 0);
     setEditUserBand(Number(u.target_band) || 7.0);
     setEditUserPassword("");
+  };
+
+  const handleUpdatePlan = async (plan: AdminPlanRow, patch: Partial<AdminPlanRow>) => {
+    setBusyPlanId(plan.id);
+    setUserMsg("");
+    try {
+      const res = await fetch("/api/admin/plans", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: plan.id, ...patch }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.plan) throw new Error(data.error || "Failed to update plan");
+      setPlans((prev) => prev.map((p) => (p.id === plan.id ? data.plan : p)));
+      setUserMsg(`Updated plan "${data.plan.name}"`);
+    } catch (err) {
+      setUserMsg(err instanceof Error ? err.message : "Error updating plan");
+    } finally {
+      setBusyPlanId(null);
+    }
   };
 
   const handleVerifyTransaction = async (tx: AdminTransactionRow, action: "verify" | "reject") => {
@@ -360,6 +412,38 @@ export default function AdminDashboardClient({
               <span className="text-xs px-2 py-0.5 rounded-full bg-black/15">
                 {transactions.filter((t) => t.status === "pending").length}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("plans")}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold transition-colors cursor-pointer ${
+                activeTab === "plans"
+                  ? "bg-amber-400 text-slate-950 font-bold"
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Database className="w-4 h-4" />
+                <span>Plans &amp; Pricing</span>
+              </span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-black/15">{plans.length}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("reports")}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold transition-colors cursor-pointer ${
+                activeTab === "reports"
+                  ? "bg-amber-400 text-slate-950 font-bold"
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <BarChart3 className="w-4 h-4" />
+                <span>Attempts &amp; Reports</span>
+              </span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-black/15">{attempts.length}</span>
             </button>
 
             <div className="pt-4 mt-4 border-t border-white/10 space-y-1">
@@ -808,6 +892,127 @@ export default function AdminDashboardClient({
                             ) : (
                               <span className="text-xs text-slate-400">Processed</span>
                             )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 5: PLANS & PRICING */}
+        {activeTab === "plans" && (
+          <div className="bg-white rounded-2xl p-6 border border-slate-200 space-y-4">
+            <h3 className="text-base font-black text-slate-900">
+              Manage Commercial Plans &amp; Credits ({plans.length})
+            </h3>
+            <div className="grid md:grid-cols-2 gap-4">
+              {plans.map((pl) => (
+                <div key={pl.id} className="p-4 rounded-xl border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-black text-slate-900">{pl.name}</p>
+                      <p className="text-xs text-slate-500">{pl.tagline}</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busyPlanId === pl.id}
+                      onClick={() => handleUpdatePlan(pl, { is_active: !pl.is_active })}
+                      className={`px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                        pl.is_active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      {pl.is_active ? "Active" : "Hidden"}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-500 mb-1">Price (BDT)</label>
+                      <input
+                        type="number"
+                        defaultValue={pl.price_bdt}
+                        onBlur={(e) => {
+                          const v = Number(e.target.value);
+                          if (v !== pl.price_bdt) handleUpdatePlan(pl, { price_bdt: v });
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-500 mb-1">Mock Credits</label>
+                      <input
+                        type="number"
+                        defaultValue={pl.mock_credits}
+                        onBlur={(e) => {
+                          const v = Number(e.target.value);
+                          if (v !== pl.mock_credits) handleUpdatePlan(pl, { mock_credits: v });
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-500 mb-1">Eval Credits</label>
+                      <input
+                        type="number"
+                        defaultValue={pl.evaluation_credits}
+                        onBlur={(e) => {
+                          const v = Number(e.target.value);
+                          if (v !== pl.evaluation_credits) {
+                            handleUpdatePlan(pl, { evaluation_credits: v });
+                          }
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 6: ATTEMPTS & REPORTS */}
+        {activeTab === "reports" && (
+          <div className="bg-white rounded-2xl p-6 border border-slate-200 space-y-4">
+            <h3 className="text-base font-black text-slate-900">
+              All Student Test Attempts &amp; Scores ({attempts.length})
+            </h3>
+            {attempts.length === 0 ? (
+              <p className="text-sm text-slate-500 py-6">No test attempts recorded yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                      <th className="py-3 pr-4">Student</th>
+                      <th className="py-3 pr-4">Mock Test</th>
+                      <th className="py-3 pr-4">Module Bands</th>
+                      <th className="py-3 pr-4">Overall</th>
+                      <th className="py-3 text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {attempts.map((a) => {
+                      const prof = Array.isArray(a.profiles) ? a.profiles[0] : a.profiles;
+                      const test = Array.isArray(a.mock_tests) ? a.mock_tests[0] : a.mock_tests;
+                      return (
+                        <tr key={a.id}>
+                          <td className="py-3 pr-4">
+                            <p className="font-bold text-slate-900">{prof?.full_name || prof?.email || "Student"}</p>
+                            <p className="text-xs text-slate-500">{prof?.email || ""}</p>
+                          </td>
+                          <td className="py-3 pr-4 font-semibold text-slate-800">{test?.title || "Mock Test"}</td>
+                          <td className="py-3 pr-4 text-xs text-slate-600">
+                            L: {a.listening_band ?? "—"} • R: {a.reading_band ?? "—"} • W: {a.writing_band ?? "—"} • S: {a.speaking_band ?? "—"}
+                          </td>
+                          <td className="py-3 pr-4 font-black text-rose-600">{a.overall_band ?? "—"}</td>
+                          <td className="py-3 text-right">
+                            <span className="text-xs px-2.5 py-1 rounded-full bg-slate-100 font-bold uppercase">
+                              {a.status}
+                            </span>
                           </td>
                         </tr>
                       );

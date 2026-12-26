@@ -3,7 +3,9 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import AdminDashboardClient, {
+  AdminAttemptRow,
   AdminMockTestRow,
+  AdminPlanRow,
   AdminProfileRow,
   AdminTransactionRow,
 } from "@/components/admin/AdminDashboardClient";
@@ -45,10 +47,12 @@ export default async function AdminMaintenanceDashboardPage() {
   let testsList: AdminMockTestRow[] = [];
   let usersList: AdminProfileRow[] = [];
   let txList: AdminTransactionRow[] = [];
+  let plansList: AdminPlanRow[] = [];
+  let attemptsList: AdminAttemptRow[] = [];
 
   try {
     const reader = createAdminClient();
-    const [testsRes, studentsRes, instructorsRes, txRes, allTestsRes, allUsersRes, allTxRes] =
+    const [testsRes, studentsRes, instructorsRes, txRes, allTestsRes, allUsersRes, allTxRes, allPlansRes, allAttRes] =
       await Promise.all([
         reader.from("mock_tests").select("id", { count: "exact", head: true }),
         reader.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student"),
@@ -69,6 +73,12 @@ export default async function AdminMaintenanceDashboardPage() {
           .select("id, provider, amount_bdt, trx_id, status, created_at, profiles!transactions_user_id_fkey(email, full_name), plans(name, mock_credits, evaluation_credits)")
           .order("created_at", { ascending: false })
           .limit(100),
+        reader.from("plans").select("*").order("sort_order", { ascending: true }),
+        reader
+          .from("test_attempts")
+          .select("id, status, overall_band, listening_band, reading_band, writing_band, speaking_band, created_at, profiles(full_name, email), mock_tests(title)")
+          .order("created_at", { ascending: false })
+          .limit(100),
       ]);
 
     if (!testsRes.error) {
@@ -82,6 +92,8 @@ export default async function AdminMaintenanceDashboardPage() {
       testsList = (allTestsRes.data || []) as AdminMockTestRow[];
       usersList = (allUsersRes.data || []) as AdminProfileRow[];
       txList = (allTxRes.data || []) as unknown as AdminTransactionRow[];
+      plansList = (allPlansRes.data || []) as AdminPlanRow[];
+      attemptsList = (allAttRes.data || []) as unknown as AdminAttemptRow[];
     }
   } catch {
     dbConnected = false;
@@ -94,6 +106,8 @@ export default async function AdminMaintenanceDashboardPage() {
       initialTests={testsList}
       initialUsers={usersList}
       initialTransactions={txList}
+      initialPlans={plansList}
+      initialAttempts={attemptsList}
       adminName={currentProfile?.full_name || currentProfile?.email || "Administrator"}
     />
   );

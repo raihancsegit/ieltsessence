@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  Copy,
   ExternalLink,
   Eye,
   EyeOff,
@@ -111,6 +112,9 @@ export default function MockTestBuilderPanel({
   const [qOptions, setQOptions] = useState("Option A\nOption B\nOption C");
   const [qAnswer, setQAnswer] = useState("");
   const [savingQuestion, setSavingQuestion] = useState(false);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+  const [bulkJson, setBulkJson] = useState("");
+  const [importingBulk, setImportingBulk] = useState(false);
 
   const filteredTests = useMemo(() => {
     const q = testSearch.trim().toLowerCase();
@@ -175,6 +179,74 @@ export default function MockTestBuilderPanel({
     if (res.ok) {
       setTests((prev) => prev.filter((row) => row.id !== t.id));
       router.refresh();
+    }
+  };
+
+  const handleDuplicateTest = async (t: MockTestItem) => {
+    setDuplicatingId(t.id);
+    setMsg("");
+    try {
+      const res = await fetch("/api/admin/mock-tests/duplicate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ test_id: t.id }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.test) throw new Error(data.error || "Failed to duplicate test");
+      setTests((prev) => [data.test, ...prev]);
+      setMsg(`Duplicated "${t.title}" with all sections & questions!`);
+      router.refresh();
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Error duplicating test");
+    } finally {
+      setDuplicatingId(null);
+    }
+  };
+
+  const handleBulkImport = async () => {
+    if (!editingTest || !qSectionId || !bulkJson.trim()) return;
+    setImportingBulk(true);
+    setContentMsg("");
+    try {
+      const arr = JSON.parse(bulkJson);
+      if (!Array.isArray(arr)) throw new Error("JSON must be an array of questions");
+      let count = 0;
+      for (const item of arr) {
+        const res = await fetch(`/api/admin/mock-tests/${editingTest.id}/sections`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "create_question",
+            section_id: qSectionId,
+            question_number: Number(item.question_number) || count + 1,
+            question_type: item.question_type || "mcq",
+            prompt: item.prompt || "",
+            options: Array.isArray(item.options) ? item.options : [],
+            answer_key: String(item.answer_key || ""),
+            explanation: String(item.explanation || ""),
+            sort_order: Number(item.question_number) || count + 1,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.question) {
+            setSections((prev) =>
+              prev.map((sec) =>
+                sec.id === qSectionId
+                  ? { ...sec, questions: [...(sec.questions || []), data.question] }
+                  : sec
+              )
+            );
+            count += 1;
+          }
+        }
+      }
+      setBulkJson("");
+      setContentMsg(`Imported ${count} questions into section!`);
+    } catch (err) {
+      setContentMsg(err instanceof Error ? err.message : "Invalid JSON format");
+    } finally {
+      setImportingBulk(false);
     }
   };
 
@@ -580,6 +652,29 @@ export default function MockTestBuilderPanel({
                 </button>
               </form>
             )}
+
+            {sections.length > 0 && (
+              <div className="pt-4 border-t border-slate-100 space-y-2">
+                <label className="block text-xs font-bold text-slate-600">
+                  Bulk Import Questions (JSON Array)
+                </label>
+                <textarea
+                  rows={2}
+                  value={bulkJson}
+                  onChange={(e) => setBulkJson(e.target.value)}
+                  placeholder='[{"question_number":1,"question_type":"mcq","prompt":"...","options":["A","B"],"answer_key":"A"}]'
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+                />
+                <button
+                  type="button"
+                  disabled={importingBulk || !bulkJson.trim()}
+                  onClick={handleBulkImport}
+                  className="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {importingBulk ? "Importing..." : "Import JSON Questions"}
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -761,6 +856,16 @@ export default function MockTestBuilderPanel({
                   >
                     <Pencil className="w-3.5 h-3.5" />
                     <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={duplicatingId === t.id}
+                    onClick={() => handleDuplicateTest(t)}
+                    className="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    title="Duplicate Mock Test"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>{duplicatingId === t.id ? "Copying..." : "Duplicate"}</span>
                   </button>
                   <button
                     type="button"

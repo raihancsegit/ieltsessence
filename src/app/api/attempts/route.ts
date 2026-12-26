@@ -256,6 +256,18 @@ export async function PUT(request: Request) {
 
     // Create Writing & Speaking evaluation queue entries if submitted
     if (writing_responses && Object.keys(writing_responses).length > 0) {
+      const combinedText = Object.values(writing_responses).map(String).join("\n\n").trim();
+      const words = combinedText ? combinedText.split(/\s+/).length : 0;
+      const paragraphs = combinedText ? combinedText.split(/\n+/).filter((p) => p.trim().length > 20).length : 0;
+      const uniqueWords = new Set(combinedText.toLowerCase().match(/[a-z]+/g) || []).size;
+
+      const ta = words >= 350 ? 7.5 : words >= 200 ? 6.5 : words >= 80 ? 6.0 : 5.0;
+      const cc = paragraphs >= 4 ? 7.5 : paragraphs >= 2 ? 6.5 : 5.5;
+      const lr = uniqueWords >= 140 ? 7.5 : uniqueWords >= 80 ? 6.5 : 5.5;
+      const gr = words >= 250 && paragraphs >= 3 ? 7.0 : 6.0;
+      const aiBand = roundIeltsBand((ta + cc + lr + gr) / 4);
+      const aiFeedback = `AI-Assisted Writing Estimate (${words} words, ${paragraphs} paragraphs): Good task coverage. Focus on cohesive linking devices, topic-specific vocabulary, and complex sentence variety to push into Band 7.5+.`;
+
       await adminSb.from("evaluations").insert({
         attempt_id,
         student_id: user.id,
@@ -264,6 +276,9 @@ export async function PUT(request: Request) {
         is_ai_assisted: true,
         score_label: "Estimated / AI-assisted Mock Test Result",
         submission_data: writing_responses,
+        criterion_scores: { task_achievement: ta, coherence: cc, lexical: lr, grammar: gr },
+        overall_band: aiBand,
+        feedback: aiFeedback,
       });
     }
 

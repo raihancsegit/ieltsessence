@@ -75,8 +75,12 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [flagged, setFlagged] = useState<Record<string, boolean>>({});
   const [writingResponses, setWritingResponses] = useState<Record<string, string>>({});
-  const [speakingRecorded, setSpeakingRecorded] = useState<Record<string, boolean>>({});
+  const [speakingRecorded, setSpeakingRecorded] = useState<Record<string, string | boolean>>({});
   const [isRecordingId, setIsRecordingId] = useState<string | null>(null);
+  const [uploadingSpeakId, setUploadingSpeakId] = useState<string | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const [highlights, setHighlights] = useState<string[]>([]);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState("Ready");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -169,6 +173,87 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
   }, [attemptId, answers, flagged, writingResponses, isSubmitted]);
+
+  const toggleSpeakingRecording = async (sectionId: string) => {
+    if (isRecordingId === sectionId) {
+      mediaRecorderRef.current?.stop();
+      setIsRecordingId(null);
+      return;
+    }
+
+    try {
+      if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const recorder = new MediaRecorder(stream);
+        audioChunksRef.current = [];
+        recorder.ondataavailable = (ev) => {
+          if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+        };
+        recorder.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          const blob = new Blob(audioChunksRef.current, { type: "audio/webm" });
+          setUploadingSpeakId(sectionId);
+          try {
+            const fd = new FormData();
+            fd.append("file", blob, `speaking-${sectionId}.webm`);
+            const res = await fetch("/api/speaking-upload", { method: "POST", body: fd });
+            const data = await res.json();
+            if (res.ok && data.url) {
+              setSpeakingRecorded((prev) => ({ ...prev, [sectionId]: data.url }));
+            } else {
+              setSpeakingRecorded((prev) => ({ ...prev, [sectionId]: true }));
+            }
+          } catch {
+            setSpeakingRecorded((prev) => ({ ...prev, [sectionId]: true }));
+          } finally {
+            setUploadingSpeakId(null);
+          }
+        };
+        mediaRecorderRef.current = recorder;
+        recorder.start();
+        setIsRecordingId(sectionId);
+      } else {
+        setSpeakingRecorded((prev) => ({ ...prev, [sectionId]: true }));
+      }
+    } catch {
+      setSpeakingRecorded((prev) => ({ ...prev, [sectionId]: true }));
+    }
+  };
+
+  const handleHighlightSelection = () => {
+    if (typeof window === "undefined") return;
+    const sel = window.getSelection()?.toString().trim();
+    if (sel && sel.length >= 3 && !highlights.includes(sel)) {
+      setHighlights((prev) => [...prev, sel]);
+    }
+  };
+
+  const renderHighlightedText = (text: string) => {
+    if (highlights.length === 0) return text;
+    let result: React.ReactNode[] = [text];
+    highlights.forEach((phrase, hIdx) => {
+      const next: React.ReactNode[] = [];
+      result.forEach((part, pIdx) => {
+        if (typeof part !== "string") {
+          next.push(part);
+          return;
+        }
+        const pieces = part.split(phrase);
+        pieces.forEach((piece, i) => {
+          next.push(piece);
+          if (i < pieces.length - 1) {
+            next.push(
+              <mark key={`${hIdx}-${pIdx}-${i}`} className="bg-amber-200 px-0.5 rounded-xs">
+                {phrase}
+              </mark>
+            );
+          }
+        });
+      });
+      result = next;
+    });
+    return result;
+  };
 
   const handleSubmitTest = async () => {
     if (isSubmitted || isSubmitting) return;
@@ -321,17 +406,51 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-2">
-            <h2 className="font-black text-slate-900">Objective Score Summary</h2>
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+            <h2 className="font-black text-slate-900">Objective Score &amp; Answer Key Review</h2>
             <p className="text-sm text-slate-600">
               Correct Answers: <span className="font-bold text-slate-900">{scoreSummary.correctObj}</span> /{" "}
               {scoreSummary.totalObj}
             </p>
             {Object.keys(writingResponses).length > 0 && (
               <p className="text-xs text-purple-700 font-bold">
-                Your Writing response has been submitted to the Instructor Evaluation Queue.
+                Your Writing response received an AI-assisted estimate and was sent to the Instructor Evaluation Queue.
               </p>
             )}
+            <div className="space-y-2 pt-2">
+              {test.sections
+                .filter((s) => s.module === "listening" || s.module === "reading")
+                .flatMap((s) => s.questions || [])
+                .map((q) => {
+                  const userVal = (answers[q.id] || "").trim();
+                  const isRight =
+                    q.answer_key &&
+                    q.answer_key.some((k) => k.trim().toLowerCase() === userVal.toLowerCase());
+                  return (
+                    <div
+                      key={q.id}
+                      className={`p-3 rounded-xl border text-xs ${
+                        isRight
+                          ? "bg-emerald-50/70 border-emerald-200"
+                          : "bg-rose-50/70 border-rose-200"
+                      }`}
+                    >
+                      <p className="font-bold text-slate-900">
+                        {isRight ? "✅" : "❌"} Q{q.question_number}. {q.prompt}
+                      </p>
+                      <p className="text-slate-700 mt-1">
+                        Your Answer: <span className="font-bold">{userVal || "—"}</span> • Correct:{" "}
+                        <span className="font-bold text-emerald-800">
+                          {q.answer_key?.join(" / ") || "—"}
+                        </span>
+                      </p>
+                      {q.explanation && (
+                        <p className="text-slate-600 mt-1 italic">Explanation: {q.explanation}</p>
+                      )}
+                    </div>
+                  );
+                })}
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-3 justify-between">
@@ -474,25 +593,28 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
               <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
                 <h2 className="text-lg font-black text-slate-900">{sec.title}</h2>
                 <p className="text-sm text-slate-700 whitespace-pre-line">{sec.passage_or_prompt}</p>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => {
-                      if (isRecordingId === sec.id) {
-                        setIsRecordingId(null);
-                        setSpeakingRecorded((prev) => ({ ...prev, [sec.id]: true }));
-                      } else {
-                        setIsRecordingId(sec.id);
-                      }
-                    }}
-                    className={`px-5 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 cursor-pointer ${
+                    disabled={uploadingSpeakId === sec.id}
+                    onClick={() => toggleSpeakingRecording(sec.id)}
+                    className={`px-5 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 ${
                       isRecordingId === sec.id ? "bg-rose-600 text-white" : "bg-slate-900 text-white"
                     }`}
                   >
                     <Mic className="w-4 h-4" />
-                    <span>{isRecordingId === sec.id ? "Stop Recording" : "Record Response"}</span>
+                    <span>
+                      {uploadingSpeakId === sec.id
+                        ? "Uploading Audio..."
+                        : isRecordingId === sec.id
+                        ? "Stop & Save Recording"
+                        : "Record Microphone Response"}
+                    </span>
                   </button>
-                  {speakingRecorded[sec.id] && (
+                  {typeof speakingRecorded[sec.id] === "string" && (
+                    <audio controls src={speakingRecorded[sec.id] as string} className="h-9" />
+                  )}
+                  {speakingRecorded[sec.id] === true && (
                     <span className="text-xs font-bold text-emerald-700 inline-flex items-center gap-1">
                       <CheckCircle2 className="w-4 h-4" />
                       Recorded
@@ -504,7 +626,18 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
               <div className={sec.module === "reading" && sec.passage_or_prompt ? "grid lg:grid-cols-2 gap-5" : "space-y-4"}>
                 {(sec.passage_or_prompt || sec.audio_url) && (
                   <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3 lg:max-h-[70vh] lg:overflow-y-auto">
-                    <h2 className="text-lg font-black text-slate-900">{sec.title}</h2>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-lg font-black text-slate-900">{sec.title}</h2>
+                      {sec.module === "reading" && (
+                        <button
+                          type="button"
+                          onClick={handleHighlightSelection}
+                          className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold cursor-pointer"
+                        >
+                          Highlight Selected Text
+                        </button>
+                      )}
+                    </div>
                     {sec.instructions && <p className="text-xs text-slate-500">{sec.instructions}</p>}
                     {sec.audio_url && (
                       <div className="pt-2">
@@ -523,7 +656,9 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
                     )}
                     {sec.passage_or_prompt && (
                       <p className="text-sm text-slate-700 whitespace-pre-line leading-relaxed">
-                        {sec.passage_or_prompt}
+                        {sec.module === "reading"
+                          ? renderHighlightedText(sec.passage_or_prompt)
+                          : sec.passage_or_prompt}
                       </p>
                     )}
                   </div>

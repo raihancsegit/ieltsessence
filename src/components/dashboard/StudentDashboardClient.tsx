@@ -13,6 +13,7 @@ import {
   FileDown,
   PenTool,
   ShieldCheck,
+  User,
 } from "lucide-react";
 
 interface StudentProfile {
@@ -67,8 +68,32 @@ export default function StudentDashboardClient({
   evaluations: EvalRow[];
   transactions: TxRow[];
 }) {
-  const [tab, setTab] = useState<"overview" | "results" | "evaluations" | "payments">("overview");
+  const [tab, setTab] = useState<"overview" | "results" | "evaluations" | "payments" | "profile">("overview");
   const [printAttempt, setPrintAttempt] = useState<AttemptRow | null>(null);
+  const [editName, setEditName] = useState(profile.full_name);
+  const [editTarget, setEditTarget] = useState(profile.target_band || 7.0);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileMsg, setProfileMsg] = useState("");
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    setProfileMsg("");
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ full_name: editName, target_band: editTarget }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Update failed");
+      setProfileMsg("Profile updated successfully!");
+    } catch (err) {
+      setProfileMsg(err instanceof Error ? err.message : "Failed to update profile");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const handlePrintReport = (att: AttemptRow) => {
     setPrintAttempt(att);
@@ -123,6 +148,7 @@ export default function StudentDashboardClient({
             { key: "results" as const, label: `My Results & PDF (${attempts.length})`, icon: Award },
             { key: "evaluations" as const, label: `Evaluations (${evaluations.length})`, icon: PenTool },
             { key: "payments" as const, label: `Payments (${transactions.length})`, icon: CreditCard },
+            { key: "profile" as const, label: "Profile Settings", icon: User },
           ].map(({ key, label, icon: Icon }) => (
             <button
               key={key}
@@ -356,6 +382,45 @@ export default function StudentDashboardClient({
                 })}
               </div>
             )}
+          </div>
+        )}
+
+        {/* PROFILE SETTINGS TAB */}
+        {tab === "profile" && (
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 max-w-lg space-y-4 print:hidden">
+            <h2 className="text-lg font-black text-slate-900">Profile Settings</h2>
+            <form onSubmit={handleSaveProfile} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-1">Target IELTS Band</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="4"
+                  max="9"
+                  value={editTarget}
+                  onChange={(e) => setEditTarget(Number(e.target.value) || 7.0)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+              {profileMsg && <p className="text-xs font-bold text-emerald-700">{profileMsg}</p>}
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                {savingProfile ? "Saving..." : "Save Profile"}
+              </button>
+            </form>
           </div>
         )}
       </div>
