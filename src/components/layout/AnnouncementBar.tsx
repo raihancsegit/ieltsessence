@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useModal } from "@/context/ModalContext";
 import { ArrowRight, MessageSquare, GraduationCap, Phone } from "lucide-react";
+import NavAuthButton from "./NavAuthButton";
 
 export default function AnnouncementBar() {
   const { openModal } = useModal();
@@ -46,8 +47,8 @@ export default function AnnouncementBar() {
           </span>
         </div>
 
-        {/* Right: Hotline Numbers + Admissions Open Buttons */}
-        <div className="flex items-center justify-center gap-2 shrink-0 sm:ml-auto">
+        {/* Right: Hotline Numbers + Admissions Open + Login/User */}
+        <div className="flex flex-wrap items-center justify-center gap-2 shrink-0 sm:ml-auto">
           <div className="flex items-center gap-1.5">
             <a
               href="tel:+8801738474611"
@@ -73,6 +74,8 @@ export default function AnnouncementBar() {
             <span>Admissions Open</span>
             <ArrowRight className="w-3 h-3" />
           </button>
+
+          <NavAuthButton variant="topbar" />
         </div>
 
       </div>
