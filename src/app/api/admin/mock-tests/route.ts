@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-async function requireAdmin() {
+async function requireStaff() {
   try {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) return { error: "Unauthorized: Please login first", status: 401 as const };
 
     const { data: profile } = await supabase
@@ -14,10 +16,10 @@ async function requireAdmin() {
       .eq("id", user.id)
       .single();
 
-    if (profile?.role !== "admin") {
-      return { error: "Forbidden: Admin role required", status: 403 as const };
+    if (!["admin", "instructor"].includes(profile?.role || "")) {
+      return { error: "Forbidden: Staff role required", status: 403 as const };
     }
-    return { user };
+    return { user, role: profile?.role as string };
   } catch (err) {
     return {
       error: err instanceof Error ? err.message : "Supabase configuration missing",
@@ -27,7 +29,7 @@ async function requireAdmin() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAdmin();
+  const auth = await requireStaff();
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -82,7 +84,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireAdmin();
+  const auth = await requireStaff();
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -106,6 +108,32 @@ export async function PATCH(request: Request) {
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to update test" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  const auth = await requireStaff();
+  if ("error" in auth) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  if (auth.role !== "admin") {
+    return NextResponse.json({ error: "Only administrators can delete mock tests" }, { status: 403 });
+  }
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get("id");
+    if (!id) return NextResponse.json({ error: "Test ID required" }, { status: 400 });
+
+    const adminSb = createAdminClient();
+    const { error } = await adminSb.from("mock_tests").delete().eq("id", id);
+    if (error) throw error;
+    return NextResponse.json({ deleted: true });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Failed to delete test" },
       { status: 500 }
     );
   }

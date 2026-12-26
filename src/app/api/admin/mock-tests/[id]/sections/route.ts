@@ -16,8 +16,8 @@ async function requireAdmin() {
       .eq("id", user.id)
       .single();
 
-    if (profile?.role !== "admin") {
-      return { error: "Forbidden: Admin role required", status: 403 as const };
+    if (!["admin", "instructor"].includes(profile?.role || "")) {
+      return { error: "Forbidden: Staff role required", status: 403 as const };
     }
     return { user };
   } catch (err) {
