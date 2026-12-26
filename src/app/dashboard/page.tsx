@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import SignOutButton from "@/components/shared/SignOutButton";
 import { Award, BookOpen, Clock, FileCheck, ShieldCheck } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,9 @@ export default async function StudentDashboardPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Link href="/mock-tests/demo" className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black">
+              Interactive 4-Module Demo
+            </Link>
             <Link href="/mock-tests" className="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">
               Browse Mock Tests
             </Link>
@@ -55,6 +59,7 @@ export default async function StudentDashboardPage() {
                 <ShieldCheck className="w-3.5 h-3.5" /> Admin Dashboard
               </Link>
             )}
+            <SignOutButton />
           </div>
         </div>
 

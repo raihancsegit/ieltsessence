@@ -385,15 +385,15 @@ export default function AdminDashboardClient({
   };
 
   return (
-    <main className="min-h-screen bg-slate-100 flex flex-col lg:flex-row">
+    <main className="min-h-[calc(100vh-110px)] bg-slate-100 flex flex-col lg:flex-row">
       {/* Left Admin Sidebar */}
-      <aside className="w-full lg:w-68 bg-slate-950 text-white p-6 flex flex-col justify-between shrink-0">
+      <aside className="w-full lg:w-64 bg-slate-950 text-white p-6 flex flex-col justify-between shrink-0">
         <div className="space-y-6">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
               IELTS ESSENCE ADMIN
             </span>
-            <h1 className="text-lg font-black mt-0.5">Maintenance Panel</h1>
+            <h1 className="text-lg font-black !text-white mt-0.5">Maintenance Panel</h1>
             <p className="text-xs text-slate-400 mt-1">Signed in as {adminName}</p>
           </div>
 
@@ -490,7 +490,7 @@ export default function AdminDashboardClient({
       </aside>
 
       {/* Main Content Area */}
-      <section className="flex-1 p-6 sm:p-8 space-y-6 overflow-x-hidden">
+      <section className="flex-1 min-w-0 p-6 sm:p-8 space-y-6 overflow-x-hidden">
         {/* Top Status Header */}
         <div className="bg-white rounded-2xl p-6 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>

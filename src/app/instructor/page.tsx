@@ -1,6 +1,7 @@
 import React from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import SignOutButton from "@/components/shared/SignOutButton";
 import { PenTool, Mic, CheckCircle2 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -37,14 +38,17 @@ export default async function InstructorDashboardPage() {
   return (
     <main className="min-h-screen bg-slate-50 py-10 px-4">
       <div className="max-w-6xl mx-auto space-y-6">
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-          <span className="text-xs font-bold text-purple-700 uppercase tracking-wider">Instructor Portal</span>
-          <h1 className="text-2xl font-black text-slate-900 mt-1">
-            Writing &amp; Speaking Evaluation Queue
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Assess assigned submissions with IELTS criterion scores (Task Achievement, Coherence, Lexical, Grammar / Fluency, Pronunciation) and return feedback.
-          </p>
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <span className="text-xs font-bold text-purple-700 uppercase tracking-wider">Instructor Portal</span>
+            <h1 className="text-2xl font-black text-slate-900 mt-1">
+              Writing &amp; Speaking Evaluation Queue
+            </h1>
+            <p className="text-xs text-slate-500 mt-1">
+              Assess assigned submissions with IELTS criterion scores (Task Achievement, Coherence, Lexical, Grammar / Fluency, Pronunciation) and return feedback.
+            </p>
+          </div>
+          <SignOutButton />
         </div>
 
         <div className="grid sm:grid-cols-3 gap-4">
