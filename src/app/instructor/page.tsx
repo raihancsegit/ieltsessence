@@ -38,7 +38,7 @@ export default async function InstructorDashboardPage() {
   const [evalRes, testsRes] = await Promise.all([
     reader
       .from("evaluations")
-      .select("id, module, status, created_at")
+      .select("id, module, status, overall_band, feedback, submission_data, criterion_scores, created_at, profiles!evaluations_student_id_fkey(full_name, email)")
       .order("created_at", { ascending: false })
       .limit(50),
     reader
@@ -51,7 +51,7 @@ export default async function InstructorDashboardPage() {
   return (
     <InstructorDashboardClient
       instructorName={prof?.full_name || prof?.email || "Instructor"}
-      initialEvaluations={evalRes.data || []}
+      initialEvaluations={(evalRes.data || []) as never[]}
       initialTests={(testsRes.data || []) as MockTestItem[]}
     />
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -9,12 +9,14 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  Flag,
   Headphones,
   Mic,
+  Pause,
   PenTool,
   Play,
-  Pause,
   RotateCcw,
+  Save,
 } from "lucide-react";
 
 export interface LiveQuestion {
@@ -45,6 +47,7 @@ export interface LiveTestData {
   title: string;
   track: string;
   mode: string;
+  is_free?: boolean;
   duration_minutes: number;
   sections: LiveSection[];
 }
@@ -66,21 +69,146 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
   const [activeModule, setActiveModule] = useState<"listening" | "reading" | "writing" | "speaking">(
     availableModules[0].key
   );
+  const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [creditError, setCreditError] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState((test.duration_minutes || 60) * 60);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [flagged, setFlagged] = useState<Record<string, boolean>>({});
   const [writingResponses, setWritingResponses] = useState<Record<string, string>>({});
   const [speakingRecorded, setSpeakingRecorded] = useState<Record<string, boolean>>({});
   const [isRecordingId, setIsRecordingId] = useState<string | null>(null);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState("Ready");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [serverSummary, setServerSummary] = useState<{
+    lCorrect?: number;
+    lTotal?: number;
+    rCorrect?: number;
+    rTotal?: number;
+    lBand?: number | null;
+    rBand?: number | null;
+    overallBand?: number | null;
+  } | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Start or resume server attempt if logged in
+  useEffect(() => {
+    let active = true;
+    const initAttempt = async () => {
+      try {
+        const res = await fetch("/api/attempts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ test_id: test.id }),
+        });
+        const data = await res.json();
+        if (!active) return;
+        if (res.status === 402) {
+          setCreditError(data.error || "Insufficient Mock Credits");
+          return;
+        }
+        if (res.ok && data.attempt) {
+          setAttemptId(data.attempt.id);
+          if (data.attempt.server_deadline_at) {
+            const diff = Math.max(
+              0,
+              Math.floor((new Date(data.attempt.server_deadline_at).getTime() - Date.now()) / 1000)
+            );
+            setSecondsLeft(diff);
+          }
+          if (data.attempt.answers && typeof data.attempt.answers === "object") {
+            const savedAns = { ...data.attempt.answers };
+            if (savedAns.writing_responses) {
+              setWritingResponses(savedAns.writing_responses);
+              delete savedAns.writing_responses;
+            }
+            setAnswers(savedAns);
+          }
+          if (Array.isArray(data.attempt.flagged_questions)) {
+            const fObj: Record<string, boolean> = {};
+            data.attempt.flagged_questions.forEach((id: string) => {
+              fObj[id] = true;
+            });
+            setFlagged(fObj);
+          }
+        }
+      } catch {
+        // Unauthenticated preview fallback for free tests
+      }
+    };
+    initAttempt();
+    return () => {
+      active = false;
+    };
+  }, [test.id]);
+
+  // Debounced auto-save
+  useEffect(() => {
+    if (!attemptId || isSubmitted) return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    setSaveStatus("Saving...");
+    saveTimerRef.current = setTimeout(async () => {
+      try {
+        const flaggedArr = Object.keys(flagged).filter((k) => flagged[k]);
+        const res = await fetch("/api/attempts", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            attempt_id: attemptId,
+            answers: { ...answers, writing_responses: writingResponses },
+            flagged_questions: flaggedArr,
+          }),
+        });
+        if (res.ok) setSaveStatus("Auto-saved");
+      } catch {
+        setSaveStatus("Offline (local)");
+      }
+    }, 900);
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, [attemptId, answers, flagged, writingResponses, isSubmitted]);
+
+  const handleSubmitTest = async () => {
+    if (isSubmitted || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      if (attemptId) {
+        const res = await fetch("/api/attempts", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            attempt_id: attemptId,
+            answers,
+            writing_responses: writingResponses,
+            speaking_recorded: speakingRecorded,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.summary) {
+          setServerSummary(data.summary);
+        }
+      }
+      setIsSubmitted(true);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     if (isSubmitted) return;
     const iv = setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+      setSecondsLeft((prev) => {
+        if (prev <= 1 && attemptId) {
+          handleSubmitTest();
+          return 0;
+        }
+        return prev > 0 ? prev - 1 : 0;
+      });
     }, 1000);
     return () => clearInterval(iv);
-  }, [isSubmitted]);
+  });
 
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -94,8 +222,16 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
   };
 
   const moduleSections = test.sections.filter((s) => s.module === activeModule);
+  const moduleQuestions = moduleSections.flatMap((s) => s.questions || []);
 
   const scoreSummary = useMemo(() => {
+    if (serverSummary && typeof serverSummary.overallBand === "number") {
+      return {
+        totalObj: (serverSummary.lTotal || 0) + (serverSummary.rTotal || 0),
+        correctObj: (serverSummary.lCorrect || 0) + (serverSummary.rCorrect || 0),
+        band: serverSummary.overallBand,
+      };
+    }
     let totalObj = 0;
     let correctObj = 0;
     test.sections.forEach((sec) => {
@@ -112,7 +248,32 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
     const pct = totalObj > 0 ? correctObj / totalObj : 0.65;
     const band = Math.round((5.0 + pct * 4.0) * 2) / 2;
     return { totalObj, correctObj, band };
-  }, [test.sections, answers]);
+  }, [test.sections, answers, serverSummary]);
+
+  if (creditError) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-4 shadow-sm">
+          <h1 className="text-xl font-black text-slate-900">Mock Credits Required</h1>
+          <p className="text-sm text-slate-600">{creditError}</p>
+          <div className="flex justify-center gap-3 pt-2">
+            <Link
+              href="/mock-tests"
+              className="px-5 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold"
+            >
+              Activate a Plan →
+            </Link>
+            <Link
+              href="/mock-tests/demo"
+              className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold"
+            >
+              Try Free Demo
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (test.sections.length === 0) {
     return (
@@ -120,7 +281,7 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
         <div className="max-w-lg w-full bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-4 shadow-sm">
           <h1 className="text-2xl font-black text-slate-900">{test.title}</h1>
           <p className="text-sm text-slate-600">
-            No sections or questions have been added to this mock test yet. An administrator can add passages, audio, and questions from{" "}
+            No sections or questions have been added to this mock test yet. An administrator or instructor can add passages, audio, and questions from{" "}
             <span className="font-bold text-slate-900">/admin → Manage Content</span>.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
@@ -150,9 +311,9 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
             <div>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-bold uppercase">
                 <Award className="w-4 h-4" />
-                Mock Test Result
+                Estimated / Mock Test Result
               </span>
-              <h1 className="text-2xl font-black mt-2">{test.title}</h1>
+              <h1 className="text-2xl font-black !text-white mt-2">{test.title}</h1>
             </div>
             <div className="bg-white/10 border border-white/20 rounded-2xl px-6 py-3 text-center">
               <p className="text-xs text-slate-300 font-bold uppercase">Estimated Band</p>
@@ -161,11 +322,16 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-2">
-            <h2 className="font-black text-slate-900">Objective Score</h2>
+            <h2 className="font-black text-slate-900">Objective Score Summary</h2>
             <p className="text-sm text-slate-600">
               Correct Answers: <span className="font-bold text-slate-900">{scoreSummary.correctObj}</span> /{" "}
               {scoreSummary.totalObj}
             </p>
+            {Object.keys(writingResponses).length > 0 && (
+              <p className="text-xs text-purple-700 font-bold">
+                Your Writing response has been submitted to the Instructor Evaluation Queue.
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-3 justify-between">
@@ -181,10 +347,10 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
               Retake Test
             </button>
             <Link
-              href="/mock-tests"
+              href="/dashboard"
               className="px-5 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold inline-flex items-center gap-1.5"
             >
-              <span>Back to Mock Tests</span>
+              <span>View in Student Dashboard</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -205,21 +371,26 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
               <p className="text-[11px] font-bold uppercase text-amber-400">
                 {test.track} • {test.mode}
               </p>
-              <h1 className="text-sm md:text-base font-extrabold">{test.title}</h1>
+              <h1 className="text-sm md:text-base font-extrabold !text-white">{test.title}</h1>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
+            <div className="hidden sm:flex items-center gap-1.5 text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-lg">
+              <Save className="w-3.5 h-3.5" />
+              <span>{saveStatus}</span>
+            </div>
             <div className="flex items-center gap-1.5 text-sm font-mono font-bold bg-white/10 px-3 py-1.5 rounded-lg">
               <Clock className="w-4 h-4 text-amber-400" />
               <span>{formatTime(secondsLeft)}</span>
             </div>
             <button
               type="button"
-              onClick={() => setIsSubmitted(true)}
-              className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs md:text-sm font-bold cursor-pointer"
+              disabled={isSubmitting}
+              onClick={handleSubmitTest}
+              className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs md:text-sm font-bold cursor-pointer disabled:opacity-60"
             >
-              Submit Test
+              {isSubmitting ? "Submitting..." : "Submit Test"}
             </button>
           </div>
         </div>
@@ -244,6 +415,31 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 space-y-6">
+        {/* Question Navigator Palette */}
+        {moduleQuestions.length > 0 && (
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-slate-500 mr-2">Question Navigator:</span>
+            {moduleQuestions.map((q) => {
+              const isAns = Boolean((answers[q.id] || "").trim());
+              const isFlag = Boolean(flagged[q.id]);
+              return (
+                <span
+                  key={q.id}
+                  className={`w-8 h-8 rounded-lg text-xs font-bold inline-flex items-center justify-center border ${
+                    isFlag
+                      ? "bg-amber-100 border-amber-400 text-amber-900"
+                      : isAns
+                      ? "bg-emerald-600 border-emerald-600 text-white"
+                      : "bg-slate-50 border-slate-200 text-slate-600"
+                  }`}
+                >
+                  {q.question_number}
+                </span>
+              );
+            })}
+          </div>
+        )}
+
         {moduleSections.map((sec) => (
           <div key={sec.id} className="space-y-4">
             {sec.module === "writing" ? (
@@ -336,9 +532,21 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
                 <div className="space-y-4">
                   {(sec.questions || []).map((q) => (
                     <div key={q.id} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-                      <p className="font-bold text-slate-900 text-sm">
-                        {q.question_number}. {q.prompt}
-                      </p>
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="font-bold text-slate-900 text-sm">
+                          {q.question_number}. {q.prompt}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setFlagged((prev) => ({ ...prev, [q.id]: !prev[q.id] }))}
+                          className={`text-xs font-bold inline-flex items-center gap-1 px-2.5 py-1 rounded-lg shrink-0 cursor-pointer ${
+                            flagged[q.id] ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          <Flag className="w-3 h-3" />
+                          Flag
+                        </button>
+                      </div>
                       {Array.isArray(q.options) && q.options.length > 0 ? (
                         <div className="space-y-2">
                           {q.options.map((opt, idx) => (

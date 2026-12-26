@@ -39,6 +39,17 @@ export interface AdminProfileRow {
   created_at?: string;
 }
 
+export interface AdminTransactionRow {
+  id: string;
+  provider: string;
+  amount_bdt: number;
+  trx_id: string;
+  status: string;
+  created_at: string;
+  profiles?: { email?: string; full_name?: string } | { email?: string; full_name?: string }[];
+  plans?: { name?: string; mock_credits?: number; evaluation_credits?: number } | { name?: string; mock_credits?: number; evaluation_credits?: number }[];
+}
+
 interface AdminDashboardClientProps {
   dbConnected: boolean;
   counts: {
@@ -49,10 +60,11 @@ interface AdminDashboardClientProps {
   };
   initialTests: AdminMockTestRow[];
   initialUsers: AdminProfileRow[];
+  initialTransactions?: AdminTransactionRow[];
   adminName: string;
 }
 
-type AdminTab = "tests" | "students" | "staff";
+type AdminTab = "tests" | "students" | "staff" | "payments";
 const USERS_PER_PAGE = 8;
 
 export default function AdminDashboardClient({
@@ -60,12 +72,15 @@ export default function AdminDashboardClient({
   counts,
   initialTests,
   initialUsers,
+  initialTransactions = [],
   adminName,
 }: AdminDashboardClientProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<AdminTab>("tests");
   const [tests, setTests] = useState<AdminMockTestRow[]>(initialTests);
   const [users, setUsers] = useState<AdminProfileRow[]>(initialUsers);
+  const [transactions, setTransactions] = useState<AdminTransactionRow[]>(initialTransactions);
+  const [busyTxId, setBusyTxId] = useState<string | null>(null);
 
   const [studentSearch, setStudentSearch] = useState("");
   const [studentPage, setStudentPage] = useState(1);
@@ -205,6 +220,33 @@ export default function AdminDashboardClient({
     setEditUserPassword("");
   };
 
+  const handleVerifyTransaction = async (tx: AdminTransactionRow, action: "verify" | "reject") => {
+    setBusyTxId(tx.id);
+    setUserMsg("");
+    try {
+      const res = await fetch("/api/admin/transactions", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: tx.id, action }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update transaction");
+      setTransactions((prev) =>
+        prev.map((row) => (row.id === tx.id ? { ...row, status: data.transaction.status } : row))
+      );
+      setUserMsg(
+        action === "verify"
+          ? `Verified TrxID ${tx.trx_id} and credited student account!`
+          : `Rejected TrxID ${tx.trx_id}.`
+      );
+      router.refresh();
+    } catch (err) {
+      setUserMsg(err instanceof Error ? err.message : "Error processing transaction");
+    } finally {
+      setBusyTxId(null);
+    }
+  };
+
   const handleSaveUserEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUser) return;
@@ -299,6 +341,24 @@ export default function AdminDashboardClient({
               </span>
               <span className="text-xs px-2 py-0.5 rounded-full bg-black/15">
                 {staffMembers.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("payments")}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold transition-colors cursor-pointer ${
+                activeTab === "payments"
+                  ? "bg-amber-400 text-slate-950 font-bold"
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <CreditCard className="w-4 h-4" />
+                <span>Payments &amp; Verify</span>
+              </span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-black/15">
+                {transactions.filter((t) => t.status === "pending").length}
               </span>
             </button>
 
@@ -672,6 +732,90 @@ export default function AdminDashboardClient({
                 </div>
               )}
             </div>
+          </div>
+        )}
+        {/* TAB 4: PAYMENTS & VERIFICATION */}
+        {activeTab === "payments" && (
+          <div className="bg-white rounded-2xl p-6 border border-slate-200 space-y-4">
+            <h3 className="text-base font-black text-slate-900">
+              bKash / Nagad / Bank Transactions ({transactions.length})
+            </h3>
+            {transactions.length === 0 ? (
+              <p className="text-sm text-slate-500 py-6">No payment transactions submitted yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                      <th className="py-3 pr-4">Student</th>
+                      <th className="py-3 pr-4">Plan &amp; Amount</th>
+                      <th className="py-3 pr-4">Provider &amp; TrxID</th>
+                      <th className="py-3 pr-4">Status</th>
+                      <th className="py-3 text-right">Verify</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {transactions.map((tx) => {
+                      const prof = Array.isArray(tx.profiles) ? tx.profiles[0] : tx.profiles;
+                      const plan = Array.isArray(tx.plans) ? tx.plans[0] : tx.plans;
+                      return (
+                        <tr key={tx.id}>
+                          <td className="py-3 pr-4">
+                            <p className="font-bold text-slate-900">{prof?.full_name || prof?.email || "Student"}</p>
+                            <p className="text-xs text-slate-500">{prof?.email || ""}</p>
+                          </td>
+                          <td className="py-3 pr-4">
+                            <p className="font-bold text-slate-900">{plan?.name || "Plan"}</p>
+                            <p className="text-xs text-slate-500">৳{tx.amount_bdt}</p>
+                          </td>
+                          <td className="py-3 pr-4">
+                            <p className="font-bold uppercase text-xs text-slate-700">{tx.provider}</p>
+                            <p className="text-xs font-mono text-slate-500">{tx.trx_id}</p>
+                          </td>
+                          <td className="py-3 pr-4">
+                            <span
+                              className={`text-xs px-2.5 py-1 rounded-full font-bold uppercase ${
+                                tx.status === "verified"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : tx.status === "rejected"
+                                  ? "bg-rose-50 text-rose-700"
+                                  : "bg-amber-50 text-amber-800"
+                              }`}
+                            >
+                              {tx.status}
+                            </span>
+                          </td>
+                          <td className="py-3 text-right">
+                            {tx.status === "pending" ? (
+                              <div className="inline-flex gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={busyTxId === tx.id}
+                                  onClick={() => handleVerifyTransaction(tx, "verify")}
+                                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                                >
+                                  Verify &amp; Credit
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyTxId === tx.id}
+                                  onClick={() => handleVerifyTransaction(tx, "reject")}
+                                  className="px-3 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold cursor-pointer disabled:opacity-50"
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-slate-400">Processed</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
       </section>

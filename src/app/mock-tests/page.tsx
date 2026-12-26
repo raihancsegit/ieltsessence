@@ -1,15 +1,16 @@
 import React from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import PlanCheckoutModal from "@/components/mock-tests/PlanCheckoutModal";
 import { BookOpen, Headphones, PenTool, Mic, Sparkles, CheckCircle2, ArrowRight, ShieldCheck, Clock } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 const FALLBACK_PLANS = [
-  { slug: "starter-3", name: "Starter", mock_credits: 3, tagline: "Mock credits • For beginners", price_bdt: 990 },
-  { slug: "standard-5", name: "Standard", mock_credits: 5, tagline: "Mock credits • Regular practice", price_bdt: 1490 },
-  { slug: "advanced-7", name: "Advanced", mock_credits: 7, tagline: "Mock credits • Intensive preparation", price_bdt: 1990 },
-  { slug: "professional-10", name: "Professional", mock_credits: 10, tagline: "Mock credits • Comprehensive practice", price_bdt: 2690 },
+  { slug: "starter-3", name: "Starter", mock_credits: 3, evaluation_credits: 1, tagline: "Mock credits • For beginners", price_bdt: 990 },
+  { slug: "standard-5", name: "Standard", mock_credits: 5, evaluation_credits: 2, tagline: "Mock credits • Regular practice", price_bdt: 1490 },
+  { slug: "advanced-7", name: "Advanced", mock_credits: 7, evaluation_credits: 4, tagline: "Mock credits • Intensive preparation", price_bdt: 1990 },
+  { slug: "professional-10", name: "Professional", mock_credits: 10, evaluation_credits: 6, tagline: "Mock credits • Comprehensive practice", price_bdt: 2690 },
 ];
 
 export default async function MockTestsPage() {
@@ -32,7 +33,7 @@ export default async function MockTestsPage() {
       const supabase = await createClient();
       const [testsRes, plansRes] = await Promise.all([
         supabase.from("mock_tests").select("id, slug, title, description, track, mode, is_free, duration_minutes").eq("is_published", true).order("created_at", { ascending: false }),
-        supabase.from("plans").select("slug, name, mock_credits, tagline, price_bdt").eq("is_active", true).order("sort_order").limit(4),
+        supabase.from("plans").select("slug, name, mock_credits, evaluation_credits, tagline, price_bdt").eq("is_active", true).order("sort_order").limit(4),
       ]);
       if (testsRes.data) liveTests = testsRes.data;
       if (plansRes.data && plansRes.data.length > 0) livePlans = plansRes.data;
@@ -168,14 +169,14 @@ export default async function MockTestsPage() {
                 </div>
                 <p className="text-xs text-slate-500 mt-1">{plan.tagline}</p>
               </div>
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-lg font-black text-slate-900">৳{plan.price_bdt}</span>
-                <Link
-                  href="/login"
-                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-rose-600 text-white text-xs font-bold transition-colors"
-                >
-                  Select Plan
-                </Link>
+              <div className="pt-4 border-t border-slate-100 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-lg font-black text-slate-900">৳{plan.price_bdt}</span>
+                  <span className="text-[11px] font-bold text-slate-500">
+                    +{plan.evaluation_credits} Eval
+                  </span>
+                </div>
+                <PlanCheckoutModal plan={plan} />
               </div>
             </div>
           ))}

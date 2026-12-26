@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import AdminDashboardClient, {
   AdminMockTestRow,
   AdminProfileRow,
+  AdminTransactionRow,
 } from "@/components/admin/AdminDashboardClient";
 
 export const dynamic = "force-dynamic";
@@ -43,10 +44,11 @@ export default async function AdminMaintenanceDashboardPage() {
   let counts = { tests: 0, students: 0, instructors: 0, pendingPayments: 0 };
   let testsList: AdminMockTestRow[] = [];
   let usersList: AdminProfileRow[] = [];
+  let txList: AdminTransactionRow[] = [];
 
   try {
     const reader = createAdminClient();
-    const [testsRes, studentsRes, instructorsRes, txRes, allTestsRes, allUsersRes] =
+    const [testsRes, studentsRes, instructorsRes, txRes, allTestsRes, allUsersRes, allTxRes] =
       await Promise.all([
         reader.from("mock_tests").select("id", { count: "exact", head: true }),
         reader.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student"),
@@ -62,6 +64,11 @@ export default async function AdminMaintenanceDashboardPage() {
           .select("id, email, full_name, role, mock_credits, evaluation_credits, target_band, created_at")
           .order("created_at", { ascending: false })
           .limit(200),
+        reader
+          .from("transactions")
+          .select("id, provider, amount_bdt, trx_id, status, created_at, profiles!transactions_user_id_fkey(email, full_name), plans(name, mock_credits, evaluation_credits)")
+          .order("created_at", { ascending: false })
+          .limit(100),
       ]);
 
     if (!testsRes.error) {
@@ -74,6 +81,7 @@ export default async function AdminMaintenanceDashboardPage() {
       };
       testsList = (allTestsRes.data || []) as AdminMockTestRow[];
       usersList = (allUsersRes.data || []) as AdminProfileRow[];
+      txList = (allTxRes.data || []) as unknown as AdminTransactionRow[];
     }
   } catch {
     dbConnected = false;
@@ -85,6 +93,7 @@ export default async function AdminMaintenanceDashboardPage() {
       counts={counts}
       initialTests={testsList}
       initialUsers={usersList}
+      initialTransactions={txList}
       adminName={currentProfile?.full_name || currentProfile?.email || "Administrator"}
     />
   );
