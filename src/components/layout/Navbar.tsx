@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import MobileDrawer from "./MobileDrawer";
+import NavAuthButton from "./NavAuthButton";
 import { 
   ChevronDown, Menu, 
   Sparkles, BookOpen, Clock, PenTool, Mic, Award,
@@ -637,8 +638,14 @@ export default function Navbar() {
             </li>
           </ul>
 
-          {/* Mobile Hamburger Toggle Button */}
-          <div className="xl:hidden flex items-center">
+          {/* Top Right Auth CTA (Desktop) */}
+          <div className="hidden xl:flex items-center shrink-0 ml-2">
+            <NavAuthButton />
+          </div>
+
+          {/* Mobile Auth + Hamburger Toggle Button */}
+          <div className="xl:hidden flex items-center gap-2">
+            <NavAuthButton compact />
             <button
               onClick={() => setIsMobileDrawerOpen(true)}
               className="mobile-toggle-btn flex items-center justify-center cursor-pointer"

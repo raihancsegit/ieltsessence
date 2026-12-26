@@ -135,10 +135,10 @@ export default async function MockTestsPage() {
                     <Clock className="w-3.5 h-3.5" /> {t.duration_minutes} mins
                   </span>
                   <Link
-                    href={t.is_free ? "/mock-tests/demo" : "/dashboard"}
+                    href={`/mock-tests/${t.id}`}
                     className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-rose-600 text-white text-xs font-bold transition-colors"
                   >
-                    {t.is_free ? "Try Demo →" : "Start Test →"}
+                    {t.is_free ? "Start Free Test →" : "Start Test →"}
                   </Link>
                 </div>
               </div>
