@@ -8,8 +8,20 @@ export async function middleware(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
     process.env.SUPABASE_PUBLISHABLE_KEY;
 
-  // Allow public site to work smoothly even before Supabase env vars are configured
+  const path = request.nextUrl.pathname;
+  const isProtected =
+    path.startsWith("/dashboard") ||
+    path.startsWith("/instructor") ||
+    path.startsWith("/admin");
+
+  // Strict security: NEVER allow protected panels without Supabase auth configured
   if (!supabaseUrl || !supabaseAnonKey) {
+    if (isProtected) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = "/login";
+      loginUrl.searchParams.set("redirect", path);
+      return NextResponse.redirect(loginUrl);
+    }
     return NextResponse.next();
   }
 
@@ -39,12 +51,6 @@ export async function middleware(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
-  const path = request.nextUrl.pathname;
-  const isProtected =
-    path.startsWith("/dashboard") ||
-    path.startsWith("/instructor") ||
-    path.startsWith("/admin");
 
   if (isProtected && !user) {
     const loginUrl = request.nextUrl.clone();

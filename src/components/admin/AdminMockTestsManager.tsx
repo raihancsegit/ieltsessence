@@ -37,9 +37,15 @@ export default function AdminMockTestsManager({ initialTests }: { initialTests: 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, track, mode, is_free: isFree, duration_minutes: 165 }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed");
-      setTests((prev) => [data.test, ...prev]);
+      const rawText = await res.text();
+      let data: { test?: MockTestRow; error?: string } = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        throw new Error(`Server error (${res.status}): Please check Vercel Supabase Env Vars.`);
+      }
+      if (!res.ok || !data.test) throw new Error(data.error || `Failed (${res.status})`);
+      setTests((prev) => [data.test!, ...prev]);
       setTitle("");
       setMsg("Mock Test created & published in Supabase!");
       router.refresh();

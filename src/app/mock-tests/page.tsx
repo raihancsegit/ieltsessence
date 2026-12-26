@@ -58,18 +58,24 @@ export default async function MockTestsPage() {
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Link
-              href="/login"
+              href="/mock-tests/demo"
               className="px-7 py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm transition-colors inline-flex items-center gap-2"
             >
-              <span>Student Login / Start Mock</span>
+              <span>Try Interactive Demo (4 Modules)</span>
               <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/login"
+              className="px-6 py-3.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-bold text-sm transition-colors inline-flex items-center gap-2"
+            >
+              <span>Student Login</span>
             </Link>
             <Link
               href="/admin"
               className="px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm transition-colors inline-flex items-center gap-2"
             >
               <ShieldCheck className="w-4 h-4 text-amber-300" />
-              <span>Admin Maintenance Dashboard</span>
+              <span>Admin Dashboard</span>
             </Link>
           </div>
         </div>
@@ -129,10 +135,10 @@ export default async function MockTestsPage() {
                     <Clock className="w-3.5 h-3.5" /> {t.duration_minutes} mins
                   </span>
                   <Link
-                    href="/dashboard"
+                    href={t.is_free ? "/mock-tests/demo" : "/dashboard"}
                     className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-rose-600 text-white text-xs font-bold transition-colors"
                   >
-                    Start Test →
+                    {t.is_free ? "Try Demo →" : "Start Test →"}
                   </Link>
                 </div>
               </div>

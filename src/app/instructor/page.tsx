@@ -10,20 +10,29 @@ export default async function InstructorDashboardPage() {
     (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL) &&
     (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY)
   );
-  let pendingEvaluations: Array<{ id: string; module: string; status: string; created_at: string }> = [];
-
-  if (hasEnv) {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) redirect("/login?redirect=/instructor");
-
-    const { data: evals } = await supabase
-      .from("evaluations")
-      .select("id, module, status, created_at")
-      .order("created_at", { ascending: false })
-      .limit(25);
-    pendingEvaluations = evals || [];
+  if (!hasEnv) {
+    redirect("/login?redirect=/instructor");
   }
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login?redirect=/instructor");
+
+  const { data: prof } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+  if (!["instructor", "admin"].includes(prof?.role || "")) {
+    redirect("/dashboard");
+  }
+
+  const { data: evals } = await supabase
+    .from("evaluations")
+    .select("id, module, status, created_at")
+    .order("created_at", { ascending: false })
+    .limit(25);
+  const pendingEvaluations = evals || [];
 
   return (
     <main className="min-h-screen bg-slate-50 py-10 px-4">

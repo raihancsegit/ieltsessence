@@ -11,29 +11,27 @@ export default async function StudentDashboardPage() {
     (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL) &&
     (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY)
   );
-  let profile: { full_name?: string; email?: string; role?: string; mock_credits?: number; evaluation_credits?: number; target_band?: number } | null = null;
-  let attempts: Array<{ id: string; status: string; overall_band: number | null; created_at: string }> = [];
-
-  if (hasEnv) {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) redirect("/login?redirect=/dashboard");
-
-    const { data: prof } = await supabase
-      .from("profiles")
-      .select("full_name, email, role, mock_credits, evaluation_credits, target_band")
-      .eq("id", user.id)
-      .single();
-    profile = prof;
-
-    const { data: att } = await supabase
-      .from("test_attempts")
-      .select("id, status, overall_band, created_at")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(10);
-    attempts = att || [];
+  if (!hasEnv) {
+    redirect("/login?redirect=/dashboard");
   }
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login?redirect=/dashboard");
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("full_name, email, role, mock_credits, evaluation_credits, target_band")
+    .eq("id", user.id)
+    .single();
+
+  const { data: att } = await supabase
+    .from("test_attempts")
+    .select("id, status, overall_band, created_at")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(10);
+  const attempts = att || [];
 
   return (
     <main className="min-h-screen bg-slate-50 py-10 px-4">

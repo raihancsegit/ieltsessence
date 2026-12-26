@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import AdminMockTestsManager from "@/components/admin/AdminMockTestsManager";
@@ -12,6 +13,26 @@ export default async function AdminMaintenanceDashboardPage() {
     (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL) &&
     (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY)
   );
+
+  if (!hasEnv) {
+    redirect("/login?redirect=/admin");
+  }
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    redirect("/login?redirect=/admin");
+  }
+
+  const { data: currentProfile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+
+  if (currentProfile?.role !== "admin") {
+    redirect("/dashboard");
+  }
 
   let dbConnected = false;
   let counts = { tests: 0, students: 0, instructors: 0, pendingPayments: 0 };
@@ -27,34 +48,29 @@ export default async function AdminMaintenanceDashboardPage() {
   }> = [];
   let usersList: Array<{ id: string; email: string; full_name: string; role: string; mock_credits: number }> = [];
 
-  if (hasEnv) {
-    try {
-      const supabase = await createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      const reader = user ? createAdminClient() : supabase;
-
-      const [testsRes, studentsRes, instructorsRes, txRes, allTestsRes, allUsersRes] = await Promise.all([
-        reader.from("mock_tests").select("id", { count: "exact", head: true }),
-        reader.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student"),
-        reader.from("profiles").select("id", { count: "exact", head: true }).eq("role", "instructor"),
-        reader.from("transactions").select("id", { count: "exact", head: true }).eq("status", "pending"),
-        reader.from("mock_tests").select("id, slug, title, track, mode, is_free, is_published, duration_minutes").order("created_at", { ascending: false }).limit(20),
-        reader.from("profiles").select("id, email, full_name, role, mock_credits").order("created_at", { ascending: false }).limit(20),
-      ]);
-      if (!testsRes.error) {
-        dbConnected = true;
-        counts = {
-          tests: testsRes.count ?? 0,
-          students: studentsRes.count ?? 0,
-          instructors: instructorsRes.count ?? 0,
-          pendingPayments: txRes.count ?? 0,
-        };
-        testsList = allTestsRes.data || [];
-        usersList = allUsersRes.data || [];
-      }
-    } catch {
-      dbConnected = false;
+  try {
+    const reader = createAdminClient();
+    const [testsRes, studentsRes, instructorsRes, txRes, allTestsRes, allUsersRes] = await Promise.all([
+      reader.from("mock_tests").select("id", { count: "exact", head: true }),
+      reader.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student"),
+      reader.from("profiles").select("id", { count: "exact", head: true }).eq("role", "instructor"),
+      reader.from("transactions").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      reader.from("mock_tests").select("id, slug, title, track, mode, is_free, is_published, duration_minutes").order("created_at", { ascending: false }).limit(20),
+      reader.from("profiles").select("id, email, full_name, role, mock_credits").order("created_at", { ascending: false }).limit(20),
+    ]);
+    if (!testsRes.error) {
+      dbConnected = true;
+      counts = {
+        tests: testsRes.count ?? 0,
+        students: studentsRes.count ?? 0,
+        instructors: instructorsRes.count ?? 0,
+        pendingPayments: txRes.count ?? 0,
+      };
+      testsList = allTestsRes.data || [];
+      usersList = allUsersRes.data || [];
     }
+  } catch {
+    dbConnected = false;
   }
 
   return (

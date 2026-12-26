@@ -3,20 +3,27 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 async function requireAdmin() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "Unauthorized", status: 401 as const };
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { error: "Unauthorized: Please login first", status: 401 as const };
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
 
-  if (profile?.role !== "admin") {
-    return { error: "Forbidden: Admin role required", status: 403 as const };
+    if (profile?.role !== "admin") {
+      return { error: "Forbidden: Admin role required", status: 403 as const };
+    }
+    return { user };
+  } catch (err) {
+    return {
+      error: err instanceof Error ? err.message : "Supabase configuration missing",
+      status: 500 as const,
+    };
   }
-  return { user };
 }
 
 export async function POST(request: Request) {
