@@ -92,13 +92,24 @@ export async function PATCH(request: Request) {
   try {
     const body = await request.json();
     const id = String(body.id || "");
-    const is_published = Boolean(body.is_published);
     if (!id) return NextResponse.json({ error: "Test ID required" }, { status: 400 });
+
+    const updates: Record<string, unknown> = {};
+    if (typeof body.is_published === "boolean") updates.is_published = body.is_published;
+    if (typeof body.is_free === "boolean") updates.is_free = body.is_free;
+    if (typeof body.title === "string" && body.title.trim()) updates.title = body.title.trim();
+    if (body.track === "academic" || body.track === "general") updates.track = body.track;
+    if (["full", "listening", "reading", "writing", "speaking"].includes(body.mode)) {
+      updates.mode = body.mode;
+    }
+    if (typeof body.duration_minutes === "number") {
+      updates.duration_minutes = Math.max(15, Math.min(240, body.duration_minutes));
+    }
 
     const adminSb = createAdminClient();
     const { data, error } = await adminSb
       .from("mock_tests")
-      .update({ is_published })
+      .update(updates)
       .eq("id", id)
       .select("*")
       .single();

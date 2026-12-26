@@ -84,6 +84,9 @@ export async function PATCH(request: Request) {
     if (!targetId) return NextResponse.json({ error: "User ID required" }, { status: 400 });
 
     const updates: Record<string, unknown> = {};
+    if (typeof body.full_name === "string") {
+      updates.full_name = body.full_name.trim();
+    }
     if (body.role && ["student", "instructor", "admin"].includes(body.role)) {
       updates.role = body.role;
     }
@@ -93,8 +96,18 @@ export async function PATCH(request: Request) {
     if (typeof body.evaluation_credits === "number") {
       updates.evaluation_credits = Math.max(0, body.evaluation_credits);
     }
+    if (typeof body.target_band === "number") {
+      updates.target_band = Math.max(4, Math.min(9, body.target_band));
+    }
 
     const adminSb = createAdminClient();
+    if (typeof body.password === "string" && body.password.trim().length >= 6) {
+      const { error: pwErr } = await adminSb.auth.admin.updateUserById(targetId, {
+        password: body.password.trim(),
+      });
+      if (pwErr) throw pwErr;
+    }
+
     const { data, error } = await adminSb
       .from("profiles")
       .update(updates)
