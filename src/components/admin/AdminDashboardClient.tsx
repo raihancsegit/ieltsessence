@@ -333,47 +333,47 @@ export default function AdminDashboardClient({
   return (
     <main className="min-h-[calc(100vh-110px)] bg-slate-100 flex flex-col lg:flex-row">
       {/* Left Admin Sidebar */}
-      <aside className="w-full lg:w-64 bg-slate-950 text-white p-6 flex flex-col justify-between shrink-0">
+      <aside className="w-full lg:w-72 bg-slate-950 text-white p-5 flex flex-col justify-between shrink-0">
         <div className="space-y-6">
-          <div>
+          <div className="px-1">
             <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
               IELTS ESSENCE ADMIN
             </span>
             <h1 className="text-lg font-black !text-white mt-0.5">Maintenance Panel</h1>
-            <p className="text-xs text-slate-400 mt-1">Signed in as {adminName}</p>
+            <p className="text-xs text-slate-400 mt-1 truncate">Signed in as {adminName}</p>
           </div>
 
-          <nav className="space-y-1.5 text-sm">
+          <nav className="space-y-1.5 text-[13px]">
             <button
               type="button"
               onClick={() => setActiveTab("tests")}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold transition-colors cursor-pointer ${
+              className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl font-semibold transition-colors cursor-pointer ${
                 activeTab === "tests"
-                  ? "bg-amber-400 text-slate-950 font-bold"
+                  ? "bg-amber-400 text-slate-950 font-bold shadow-sm"
                   : "text-slate-300 hover:bg-white/10 hover:text-white"
               }`}
             >
-              <span className="flex items-center gap-2.5">
-                <FileText className="w-4 h-4" />
+              <span className="flex items-center gap-2.5 whitespace-nowrap">
+                <FileText className="w-4 h-4 shrink-0" />
                 <span>Mock Tests &amp; Content</span>
               </span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-black/15">{tests.length}</span>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-black/15 shrink-0">{tests.length}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab("students")}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold transition-colors cursor-pointer ${
+              className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl font-semibold transition-colors cursor-pointer ${
                 activeTab === "students"
-                  ? "bg-amber-400 text-slate-950 font-bold"
+                  ? "bg-amber-400 text-slate-950 font-bold shadow-sm"
                   : "text-slate-300 hover:bg-white/10 hover:text-white"
               }`}
             >
-              <span className="flex items-center gap-2.5">
-                <GraduationCap className="w-4 h-4" />
+              <span className="flex items-center gap-2.5 whitespace-nowrap">
+                <GraduationCap className="w-4 h-4 shrink-0" />
                 <span>Enrolled Students</span>
               </span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-black/15">
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-black/15 shrink-0">
                 {users.filter((u) => u.role === "student").length}
               </span>
             </button>
@@ -381,17 +381,17 @@ export default function AdminDashboardClient({
             <button
               type="button"
               onClick={() => setActiveTab("staff")}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold transition-colors cursor-pointer ${
+              className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl font-semibold transition-colors cursor-pointer ${
                 activeTab === "staff"
-                  ? "bg-amber-400 text-slate-950 font-bold"
+                  ? "bg-amber-400 text-slate-950 font-bold shadow-sm"
                   : "text-slate-300 hover:bg-white/10 hover:text-white"
               }`}
             >
-              <span className="flex items-center gap-2.5">
-                <Users className="w-4 h-4" />
+              <span className="flex items-center gap-2.5 whitespace-nowrap">
+                <Users className="w-4 h-4 shrink-0" />
                 <span>Staff &amp; Instructors</span>
               </span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-black/15">
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-black/15 shrink-0">
                 {staffMembers.length}
               </span>
             </button>
@@ -399,17 +399,17 @@ export default function AdminDashboardClient({
             <button
               type="button"
               onClick={() => setActiveTab("payments")}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold transition-colors cursor-pointer ${
+              className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl font-semibold transition-colors cursor-pointer ${
                 activeTab === "payments"
-                  ? "bg-amber-400 text-slate-950 font-bold"
+                  ? "bg-amber-400 text-slate-950 font-bold shadow-sm"
                   : "text-slate-300 hover:bg-white/10 hover:text-white"
               }`}
             >
-              <span className="flex items-center gap-2.5">
-                <CreditCard className="w-4 h-4" />
+              <span className="flex items-center gap-2.5 whitespace-nowrap">
+                <CreditCard className="w-4 h-4 shrink-0" />
                 <span>Payments &amp; Verify</span>
               </span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-black/15">
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-black/15 shrink-0">
                 {transactions.filter((t) => t.status === "pending").length}
               </span>
             </button>
@@ -417,33 +417,33 @@ export default function AdminDashboardClient({
             <button
               type="button"
               onClick={() => setActiveTab("plans")}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold transition-colors cursor-pointer ${
+              className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl font-semibold transition-colors cursor-pointer ${
                 activeTab === "plans"
-                  ? "bg-amber-400 text-slate-950 font-bold"
+                  ? "bg-amber-400 text-slate-950 font-bold shadow-sm"
                   : "text-slate-300 hover:bg-white/10 hover:text-white"
               }`}
             >
-              <span className="flex items-center gap-2.5">
-                <Database className="w-4 h-4" />
+              <span className="flex items-center gap-2.5 whitespace-nowrap">
+                <Database className="w-4 h-4 shrink-0" />
                 <span>Plans &amp; Pricing</span>
               </span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-black/15">{plans.length}</span>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-black/15 shrink-0">{plans.length}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab("reports")}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold transition-colors cursor-pointer ${
+              className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl font-semibold transition-colors cursor-pointer ${
                 activeTab === "reports"
-                  ? "bg-amber-400 text-slate-950 font-bold"
+                  ? "bg-amber-400 text-slate-950 font-bold shadow-sm"
                   : "text-slate-300 hover:bg-white/10 hover:text-white"
               }`}
             >
-              <span className="flex items-center gap-2.5">
-                <BarChart3 className="w-4 h-4" />
+              <span className="flex items-center gap-2.5 whitespace-nowrap">
+                <BarChart3 className="w-4 h-4 shrink-0" />
                 <span>Attempts &amp; Reports</span>
               </span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-black/15">{attempts.length}</span>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-black/15 shrink-0">{attempts.length}</span>
             </button>
 
             <div className="pt-4 mt-4 border-t border-white/10 space-y-1">
