@@ -16,7 +16,7 @@ export default async function LiveMockTestPage({
     const adminSb = createAdminClient();
     const { data: testRow } = await adminSb
       .from("mock_tests")
-      .select("id, title, track, mode, duration_minutes, is_published")
+      .select("id, title, track, mode, duration_minutes, is_published, settings")
       .eq("id", id)
       .single();
 
@@ -70,6 +70,7 @@ export default async function LiveMockTestPage({
       track: testRow.track,
       mode: testRow.mode,
       duration_minutes: testRow.duration_minutes || 165,
+      allow_audio_replay: Boolean(testRow.settings?.allow_audio_replay),
       sections,
     };
 

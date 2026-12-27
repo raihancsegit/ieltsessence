@@ -29,6 +29,7 @@ export interface MockTestItem {
   is_free: boolean;
   is_published: boolean;
   duration_minutes: number;
+  settings?: { allow_audio_replay?: boolean; release_answers?: boolean };
   created_at?: string;
 }
 
@@ -86,6 +87,7 @@ export default function MockTestBuilderPanel({
   const [editMode, setEditMode] = useState<"full" | "listening" | "reading" | "writing" | "speaking">("full");
   const [editDuration, setEditDuration] = useState(165);
   const [editIsFree, setEditIsFree] = useState(true);
+  const [editAllowReplay, setEditAllowReplay] = useState(false);
   const [savingMeta, setSavingMeta] = useState(false);
 
   // Content Builder state
@@ -257,6 +259,7 @@ export default function MockTestBuilderPanel({
     setEditMode((t.mode as typeof editMode) || "full");
     setEditDuration(t.duration_minutes || 165);
     setEditIsFree(Boolean(t.is_free));
+    setEditAllowReplay(Boolean(t.settings?.allow_audio_replay));
   };
 
   const handleSaveMeta = async (e: React.FormEvent) => {
@@ -274,6 +277,7 @@ export default function MockTestBuilderPanel({
           mode: editMode,
           duration_minutes: editDuration,
           is_free: editIsFree,
+          allow_audio_replay: editAllowReplay,
         }),
       });
       const data = await res.json();
@@ -1013,6 +1017,15 @@ export default function MockTestBuilderPanel({
                   Free Sample Test
                 </label>
               </div>
+              <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editAllowReplay}
+                  onChange={(e) => setEditAllowReplay(e.target.checked)}
+                  className="w-4 h-4"
+                />
+                Allow Listening Audio Replay (Uncheck for 1-play exam rule)
+              </label>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"

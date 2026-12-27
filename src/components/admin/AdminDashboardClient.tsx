@@ -14,6 +14,7 @@ import {
   ChevronRight,
   CreditCard,
   Database,
+  FileDown,
   FileText,
   GraduationCap,
   Layers,
@@ -142,6 +143,19 @@ export default function AdminDashboardClient({
     await sb.auth.signOut();
     router.push("/login");
     router.refresh();
+  };
+
+  const downloadCsv = (filename: string, rows: string[][]) => {
+    const csvContent = rows
+      .map((r) => r.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const enrolledStudents = useMemo(() => {
@@ -548,18 +562,39 @@ export default function AdminDashboardClient({
               <h3 className="text-base font-black text-slate-900">
                 Enrolled Students ({enrolledStudents.length})
               </h3>
-              <div className="relative w-full sm:w-72">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={studentSearch}
-                  onChange={(e) => {
-                    setStudentSearch(e.target.value);
-                    setStudentPage(1);
-                  }}
-                  placeholder="Search student name or email..."
-                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
-                />
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadCsv("enrolled-students.csv", [
+                      ["Name", "Email", "Target Band", "Mock Credits", "Eval Credits"],
+                      ...enrolledStudents.map((s) => [
+                        s.full_name || "",
+                        s.email,
+                        String(s.target_band || "7.0"),
+                        String(s.mock_credits || 0),
+                        String(s.evaluation_credits || 0),
+                      ]),
+                    ])
+                  }
+                  className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <FileDown className="w-3.5 h-3.5" />
+                  <span>Export CSV</span>
+                </button>
+                <div className="relative w-full sm:w-72">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={studentSearch}
+                    onChange={(e) => {
+                      setStudentSearch(e.target.value);
+                      setStudentPage(1);
+                    }}
+                    placeholder="Search student name or email..."
+                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
+                </div>
               </div>
             </div>
 
@@ -977,9 +1012,38 @@ export default function AdminDashboardClient({
         {/* TAB 6: ATTEMPTS & REPORTS */}
         {activeTab === "reports" && (
           <div className="bg-white rounded-2xl p-6 border border-slate-200 space-y-4">
-            <h3 className="text-base font-black text-slate-900">
-              All Student Test Attempts &amp; Scores ({attempts.length})
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-base font-black text-slate-900">
+                All Student Test Attempts &amp; Scores ({attempts.length})
+              </h3>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadCsv("test-attempts-report.csv", [
+                    ["Student", "Email", "Mock Test", "Listening", "Reading", "Writing", "Speaking", "Overall", "Status"],
+                    ...attempts.map((a) => {
+                      const prof = Array.isArray(a.profiles) ? a.profiles[0] : a.profiles;
+                      const test = Array.isArray(a.mock_tests) ? a.mock_tests[0] : a.mock_tests;
+                      return [
+                        prof?.full_name || "",
+                        prof?.email || "",
+                        test?.title || "Mock Test",
+                        String(a.listening_band ?? ""),
+                        String(a.reading_band ?? ""),
+                        String(a.writing_band ?? ""),
+                        String(a.speaking_band ?? ""),
+                        String(a.overall_band ?? ""),
+                        a.status,
+                      ];
+                    }),
+                  ])
+                }
+                className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <FileDown className="w-3.5 h-3.5" />
+                <span>Export Reports CSV</span>
+              </button>
+            </div>
             {attempts.length === 0 ? (
               <p className="text-sm text-slate-500 py-6">No test attempts recorded yet.</p>
             ) : (

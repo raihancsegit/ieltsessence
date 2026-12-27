@@ -105,6 +105,12 @@ export async function PATCH(request: Request) {
     if (typeof body.duration_minutes === "number") {
       updates.duration_minutes = Math.max(15, Math.min(240, body.duration_minutes));
     }
+    if (typeof body.allow_audio_replay === "boolean") {
+      updates.settings = {
+        release_answers: true,
+        allow_audio_replay: body.allow_audio_replay,
+      };
+    }
 
     const adminSb = createAdminClient();
     const { data, error } = await adminSb

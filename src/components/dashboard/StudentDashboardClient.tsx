@@ -74,6 +74,36 @@ export default function StudentDashboardClient({
   const [editTarget, setEditTarget] = useState(profile.target_band || 7.0);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState("");
+  const [speakSlot, setSpeakSlot] = useState("");
+  const [bookingSpeak, setBookingSpeak] = useState(false);
+  const [speakMsg, setSpeakMsg] = useState("");
+
+  const handleBookSpeaking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!speakSlot.trim()) return;
+    setBookingSpeak(true);
+    setSpeakMsg("");
+    try {
+      const res = await fetch("/api/counselling", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: profile.full_name,
+          phone: profile.email,
+          targetBand: String(profile.target_band || 7.0),
+          source: `Live Speaking Session Request (${speakSlot})`,
+        }),
+      });
+      if (res.ok) {
+        setSpeakMsg("Live Speaking session request submitted! Our instructor team will confirm your slot.");
+        setSpeakSlot("");
+      } else {
+        setSpeakMsg("Failed to submit request. Please try again.");
+      }
+    } finally {
+      setBookingSpeak(false);
+    }
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -312,31 +342,60 @@ export default function StudentDashboardClient({
 
         {/* EVALUATIONS TAB */}
         {tab === "evaluations" && (
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 print:hidden">
-            <h2 className="text-lg font-black text-slate-900">Writing &amp; Speaking Evaluations</h2>
-            {evaluations.length === 0 ? (
-              <p className="text-sm text-slate-500">No Writing or Speaking evaluations submitted yet.</p>
-            ) : (
-              <div className="space-y-3">
-                {evaluations.map((ev) => (
-                  <div key={ev.id} className="p-4 rounded-xl border border-slate-200 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold capitalize text-slate-900">{ev.module} Evaluation</span>
-                      <span
-                        className={`text-xs px-2.5 py-1 rounded-full font-bold uppercase ${
-                          ev.status === "completed"
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-amber-50 text-amber-800"
-                        }`}
-                      >
-                        {ev.status} {ev.overall_band ? `• Band ${ev.overall_band}` : ""}
-                      </span>
+          <div className="space-y-6 print:hidden">
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <h2 className="text-lg font-black text-slate-900">Writing &amp; Speaking Evaluations</h2>
+              {evaluations.length === 0 ? (
+                <p className="text-sm text-slate-500">No Writing or Speaking evaluations submitted yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {evaluations.map((ev) => (
+                    <div key={ev.id} className="p-4 rounded-xl border border-slate-200 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold capitalize text-slate-900">{ev.module} Evaluation</span>
+                        <span
+                          className={`text-xs px-2.5 py-1 rounded-full font-bold uppercase ${
+                            ev.status === "completed"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-amber-50 text-amber-800"
+                          }`}
+                        >
+                          {ev.status} {ev.overall_band ? `• Band ${ev.overall_band}` : ""}
+                        </span>
+                      </div>
+                      {ev.feedback && <p className="text-xs text-slate-700">{ev.feedback}</p>}
                     </div>
-                    {ev.feedback && <p className="text-xs text-slate-700">{ev.feedback}</p>}
-                  </div>
-                ))}
-              </div>
-            )}
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
+              <h3 className="text-base font-black text-slate-900">
+                Schedule Live Instructor-Led Speaking Session
+              </h3>
+              <p className="text-xs text-slate-500">
+                Request a 1-on-1 live Speaking mock interview with an IELTS ESSENCE instructor.
+              </p>
+              <form onSubmit={handleBookSpeaking} className="flex flex-col sm:flex-row gap-3">
+                <input
+                  type="text"
+                  required
+                  value={speakSlot}
+                  onChange={(e) => setSpeakSlot(e.target.value)}
+                  placeholder="Preferred Date & Time (e.g. Friday 7:00 PM BDT)"
+                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                />
+                <button
+                  type="submit"
+                  disabled={bookingSpeak}
+                  className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                >
+                  {bookingSpeak ? "Booking..." : "Request Session"}
+                </button>
+              </form>
+              {speakMsg && <p className="text-xs font-bold text-emerald-700">{speakMsg}</p>}
+            </div>
           </div>
         )}
 

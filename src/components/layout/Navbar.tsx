@@ -534,7 +534,7 @@ export default function Navbar() {
                 <ChevronDown className="w-3.5 h-3.5 opacity-60 transition-transform duration-200 group-hover:rotate-180 group-hover:text-rose-600" />
               </Link>
 
-              <div className="mega-dropdown-box dropdown-right w-[440px]">
+              <div className="mega-dropdown-box dropdown-right w-[460px]">
                 <div className="mega-menu-grid">
                   <Link href="/mock-tests" className="mega-menu-card">
                     <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-sm shrink-0">
@@ -546,13 +546,33 @@ export default function Navbar() {
                     </div>
                   </Link>
 
+                  <Link href="/mock-tests/demo" className="mega-menu-card">
+                    <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold text-sm shrink-0">
+                      ⚡
+                    </div>
+                    <div>
+                      <div className="font-bold text-xs text-slate-900">Free Practice Test</div>
+                      <div className="text-[10px] text-slate-500">Interactive 4-module demo</div>
+                    </div>
+                  </Link>
+
                   <Link href="/mock-tests?track=academic" className="mega-menu-card">
                     <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-sm shrink-0">
                       📘
                     </div>
                     <div>
-                      <div className="font-bold text-xs text-slate-900">Academic &amp; General</div>
+                      <div className="font-bold text-xs text-slate-900">Academic IELTS</div>
                       <div className="text-[10px] text-slate-500">Cambridge 15–21 pattern</div>
+                    </div>
+                  </Link>
+
+                  <Link href="/mock-tests?track=general" className="mega-menu-card">
+                    <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold text-sm shrink-0">
+                      🌍
+                    </div>
+                    <div>
+                      <div className="font-bold text-xs text-slate-900">General Training IELTS</div>
+                      <div className="text-[10px] text-slate-500">Work &amp; migration track</div>
                     </div>
                   </Link>
 
@@ -562,17 +582,7 @@ export default function Navbar() {
                     </div>
                     <div>
                       <div className="font-bold text-xs text-slate-900">My Results / Student Login</div>
-                      <div className="text-[10px] text-slate-500">Analytics &amp; evaluation status</div>
-                    </div>
-                  </Link>
-
-                  <Link href="/admin" className="mega-menu-card">
-                    <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold text-sm shrink-0">
-                      ⚙️
-                    </div>
-                    <div>
-                      <div className="font-bold text-xs text-slate-900">Admin Dashboard</div>
-                      <div className="text-[10px] text-slate-500">Manage tests &amp; payments</div>
+                      <div className="text-[10px] text-slate-500">Analytics &amp; PDF reports</div>
                     </div>
                   </Link>
                 </div>

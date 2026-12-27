@@ -13,7 +13,14 @@ const FALLBACK_PLANS = [
   { slug: "professional-10", name: "Professional", mock_credits: 10, evaluation_credits: 6, tagline: "Mock credits • Comprehensive practice", price_bdt: 2690 },
 ];
 
-export default async function MockTestsPage() {
+export default async function MockTestsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ track?: string }>;
+}) {
+  const { track } = await searchParams;
+  const activeTrack = track === "academic" || track === "general" ? track : null;
+
   let liveTests: Array<{
     id: string;
     slug: string;
@@ -31,8 +38,15 @@ export default async function MockTestsPage() {
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
     if (url && key) {
       const supabase = await createClient();
+      let testsQuery = supabase
+        .from("mock_tests")
+        .select("id, slug, title, description, track, mode, is_free, duration_minutes")
+        .eq("is_published", true);
+      if (activeTrack) {
+        testsQuery = testsQuery.eq("track", activeTrack);
+      }
       const [testsRes, plansRes] = await Promise.all([
-        supabase.from("mock_tests").select("id, slug, title, description, track, mode, is_free, duration_minutes").eq("is_published", true).order("created_at", { ascending: false }),
+        testsQuery.order("created_at", { ascending: false }),
         supabase.from("plans").select("slug, name, mock_credits, evaluation_credits, tagline, price_bdt").eq("is_active", true).order("sort_order").limit(4),
       ]);
       if (testsRes.data) liveTests = testsRes.data;

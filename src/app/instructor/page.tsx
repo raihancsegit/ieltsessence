@@ -43,7 +43,7 @@ export default async function InstructorDashboardPage() {
       .limit(50),
     reader
       .from("mock_tests")
-      .select("id, slug, title, track, mode, is_free, is_published, duration_minutes, created_at")
+      .select("id, slug, title, track, mode, is_free, is_published, duration_minutes, settings, created_at")
       .order("created_at", { ascending: false })
       .limit(200),
   ]);

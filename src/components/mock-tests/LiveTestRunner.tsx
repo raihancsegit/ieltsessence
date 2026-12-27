@@ -48,6 +48,7 @@ export interface LiveTestData {
   track: string;
   mode: string;
   is_free?: boolean;
+  allow_audio_replay?: boolean;
   duration_minutes: number;
   sections: LiveSection[];
 }
@@ -82,6 +83,7 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
   const audioChunksRef = useRef<Blob[]>([]);
   const [highlights, setHighlights] = useState<string[]>([]);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
+  const [endedAudioIds, setEndedAudioIds] = useState<Record<string, boolean>>({});
   const [saveStatus, setSaveStatus] = useState("Ready");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -641,7 +643,20 @@ export default function LiveTestRunner({ test }: { test: LiveTestData }) {
                     {sec.instructions && <p className="text-xs text-slate-500">{sec.instructions}</p>}
                     {sec.audio_url && (
                       <div className="pt-2">
-                        <audio controls src={sec.audio_url} className="w-full" />
+                        {!test.allow_audio_replay && endedAudioIds[sec.id] ? (
+                          <div className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                            Audio completed (Official 1-play policy enabled for this test).
+                          </div>
+                        ) : (
+                          <audio
+                            controls
+                            src={sec.audio_url}
+                            onEnded={() =>
+                              setEndedAudioIds((prev) => ({ ...prev, [sec.id]: true }))
+                            }
+                            className="w-full"
+                          />
+                        )}
                       </div>
                     )}
                     {!sec.audio_url && sec.module === "listening" && (
