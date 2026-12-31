@@ -280,7 +280,7 @@ export default function Footer() {
                 <Mail className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
                 <div className="flex flex-col gap-0.5 text-[11.5px]">
                   <a href="mailto:ieltsessencehr@gmail.com" className="text-slate-300 hover:text-white transition-colors break-all">ieltsessencehr@gmail.com</a>
-                  <a href="mailto:ieltsinhome@gmail.com" className="text-slate-300 hover:text-white transition-colors break-all">ieltsinhome@gmail.com</a>
+                  <a href="mailto:ieltsinhome1609@gmail.com" className="text-slate-300 hover:text-white transition-colors break-all">ieltsinhome1609@gmail.com</a>
                 </div>
               </div>
 

@@ -142,7 +142,7 @@ export default function ContactPage() {
                         <a href="mailto:ieltsessencehr@gmail.com" className="text-rose-600 font-bold hover:underline">ieltsessencehr@gmail.com</a>
                       </div>
                       <div>
-                        <a href="mailto:ieltsinhome@gmail.com" className="text-rose-600 font-bold hover:underline">ieltsinhome@gmail.com</a>
+                        <a href="mailto:ieltsinhome1609@gmail.com" className="text-rose-600 font-bold hover:underline">ieltsinhome1609@gmail.com</a>
                       </div>
                     </div>
                   </div>
@@ -411,8 +411,8 @@ export default function ContactPage() {
                     <a href="mailto:ieltsessencehr@gmail.com" className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 text-rose-700 font-bold hover:bg-rose-50">
                       ✉️ ieltsessencehr@gmail.com
                     </a>
-                    <a href="mailto:ieltsinhome@gmail.com" className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 text-rose-700 font-bold hover:bg-rose-50">
-                      ✉️ ieltsinhome@gmail.com
+                    <a href="mailto:ieltsinhome1609@gmail.com" className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 text-rose-700 font-bold hover:bg-rose-50">
+                      ✉️ ieltsinhome1609@gmail.com
                     </a>
                   </div>
                 </div>
@@ -539,7 +539,7 @@ export default function ContactPage() {
               <p className="text-xs text-slate-500">রচনা জমা ও লাল কালি কারেকশন ফিডব্যাক</p>
               <div className="text-xs font-bold text-purple-600 pt-1 font-heading space-y-0.5">
                 <div><a href="mailto:ieltsessencehr@gmail.com" className="hover:underline break-all">ieltsessencehr@gmail.com</a></div>
-                <div><a href="mailto:ieltsinhome@gmail.com" className="hover:underline break-all">ieltsinhome@gmail.com</a></div>
+                <div><a href="mailto:ieltsinhome1609@gmail.com" className="hover:underline break-all">ieltsinhome1609@gmail.com</a></div>
               </div>
             </div>
 
@@ -549,7 +549,7 @@ export default function ContactPage() {
               <p className="text-xs text-slate-500">জুয়েল স্যারের সাথে সরাসরি যোগাযোগ</p>
               <div className="text-xs font-bold text-emerald-600 pt-1 font-heading space-y-0.5">
                 <div><a href="mailto:ieltsessencehr@gmail.com" className="hover:underline break-all">ieltsessencehr@gmail.com</a></div>
-                <div><a href="mailto:ieltsinhome@gmail.com" className="hover:underline break-all">ieltsinhome@gmail.com</a></div>
+                <div><a href="mailto:ieltsinhome1609@gmail.com" className="hover:underline break-all">ieltsinhome1609@gmail.com</a></div>
               </div>
             </div>
           </div>

@@ -381,7 +381,7 @@ export default function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
             </div>
             <div className="flex flex-col gap-0.5 pt-0.5 text-[11.5px]">
               <a href="mailto:ieltsessencehr@gmail.com" className="text-slate-600 hover:text-rose-600">✉️ ieltsessencehr@gmail.com</a>
-              <a href="mailto:ieltsinhome@gmail.com" className="text-slate-600 hover:text-rose-600">✉️ ieltsinhome@gmail.com</a>
+              <a href="mailto:ieltsinhome1609@gmail.com" className="text-slate-600 hover:text-rose-600">✉️ ieltsinhome1609@gmail.com</a>
             </div>
           </div>
         </div>

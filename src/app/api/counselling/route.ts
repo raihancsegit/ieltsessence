@@ -96,11 +96,11 @@ export async function POST(req: NextRequest) {
     }
 
     // 3. Zero-Configuration Instant Email Delivery (FormSubmit.co API)
-    // Sends formatted lead email directly to ieltsessencehr@gmail.com & ieltsinhome@gmail.com without any SMTP config!
+    // Sends formatted lead email directly to ieltsessencehr@gmail.com & ieltsinhome1609@gmail.com without any SMTP config!
     try {
       const emailPayload = {
         _subject: `🎯 New IELTS Lead: ${name} (${phone}) - ${subject}`,
-        _cc: "ieltsinhome@gmail.com",
+        _cc: "ieltsinhome1609@gmail.com",
         _template: "table",
         _captcha: "false",
         "Student Name": leadData.name,
@@ -126,7 +126,7 @@ export async function POST(req: NextRequest) {
 
       if (fsRes.ok) {
         emailSent = true;
-        console.log("[ZERO-CONFIG EMAIL SENT] Delivered to ieltsessencehr@gmail.com & ieltsinhome@gmail.com via FormSubmit");
+        console.log("[ZERO-CONFIG EMAIL SENT] Delivered to ieltsessencehr@gmail.com & ieltsinhome1609@gmail.com via FormSubmit");
       }
     } catch (fsErr) {
       console.error("[ZERO-CONFIG EMAIL ERROR]", fsErr);
